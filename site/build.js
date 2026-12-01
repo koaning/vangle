@@ -45,6 +45,8 @@ export const NAV = [
     ["t-obsplot", "<code>&lt;t-obsplot&gt;</code>"],
     ["t-jsxgraph", "<code>&lt;t-jsxgraph&gt;</code>"],
     ["t-graph", "<code>&lt;t-graph&gt;</code>"],
+    ["t-treemap", "<code>&lt;t-treemap&gt;</code>"],
+    ["t-nested-table", "<code>&lt;t-nested-table&gt;</code>"],
     ["t-paint", "<code>&lt;t-paint&gt;</code>"],
     ["t-sketch", "<code>&lt;t-sketch&gt;</code>"],
     ["t-scope", "<code>&lt;t-scope&gt;</code>"],

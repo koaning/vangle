@@ -9625,6 +9625,736 @@ class TGraph extends TangleElement {
 }
 
 // ---------------------------------------------------------------------------
+// Trees: the hierarchy that <t-treemap> and <t-nested-table> show, and the base
+// class they share. A tree is { name, value, children }, or rows grouped by the
+// `path` columns. Both elements put the same things in variables, the focused
+// path (name) and the hovered node (hover), so two of them on one variable stay
+// in step.
+// ---------------------------------------------------------------------------
+
+/** A list attribute: "team project" or "team, project". */
+const treeList = (attr) => (attr ?? "").split(/[\s,]+/).filter(Boolean);
+
+const treePathText = (path) => path.join(" / ") || "the root";
+
+/** A leaf's column: that key of a { column: number } value, else the leaf's own key. */
+function treeLeafValue(raw, col, path) {
+  const v = isObject(raw.value) && col in raw.value ? raw.value[col] : raw[col];
+  if (v == null || v === "") return 0;
+  const n = Number(v);
+  if (!Number.isFinite(n)) throw new Error(`${treePathText(path)} has ${col} ${JSON.stringify(v)}, which isn't a number`);
+  return n;
+}
+
+/** The value columns of a tree: the keys of its { column: number } leaves, else "value". */
+function treeColumns(raw, found = new Set()) {
+  if (!isObject(raw)) return found;
+  if (Array.isArray(raw.children) && raw.children.length) for (const k of raw.children) treeColumns(k, found);
+  else if (isObject(raw.value)) for (const k of Object.keys(raw.value)) found.add(k);
+  else found.add("value");
+  return found;
+}
+
+/** Rows grouped into a tree by the path columns. Rows with the same full path add up. */
+function treeFromRows(rows, path, columns, sep, size) {
+  const pathCols = treeList(path);
+  if (!pathCols.length) throw new Error('rows need a path attribute naming the columns to group by, like path="team project"');
+  // Without columns, the numeric fields; without those, each row counts as one.
+  if (!columns.length) {
+    const keys = new Set(rows.flatMap((r) => (isObject(r) ? Object.keys(r) : [])));
+    columns = [...keys].filter(
+      (k) => !pathCols.includes(k) && rows.some((r) => typeof r?.[k] === "number") && rows.every((r) => r?.[k] == null || typeof r[k] === "number"),
+    );
+  }
+  if (size && !columns.includes(size)) columns = [...columns, size];
+  const counting = !columns.length;
+  if (counting) columns = ["count"];
+  const root = { name: "All", children: [] };
+  const index = new Map();
+  for (const row of rows) {
+    if (!isObject(row)) throw new Error(`a row should be an object, not ${JSON.stringify(row)}`);
+    const names = pathCols.flatMap((c) => {
+      const v = row[c];
+      if (v == null || v === "") return [];
+      return sep ? String(v).split(sep).filter(Boolean) : [String(v)];
+    });
+    if (!names.length) continue;
+    let node = root;
+    names.forEach((name, i) => {
+      const kids = index.get(node) ?? index.set(node, new Map()).get(node);
+      let next = kids.get(name);
+      const leaf = i === names.length - 1;
+      if (!next) {
+        next = leaf
+          ? { name, value: Object.fromEntries(columns.map((c) => [c, 0])), data: Object.fromEntries(Object.entries(row).filter(([k]) => !pathCols.includes(k))) }
+          : { name, children: [] };
+        (node.children ??= []).push(next);
+        kids.set(name, next);
+      }
+      if (leaf && !next.children) {
+        for (const c of columns) next.value[c] += counting ? 1 : treeLeafValue(row, c, names);
+      }
+      node = next;
+    });
+  }
+  return { tree: root, columns };
+}
+
+/** A raw node, normalized. Parents add up their children's columns; colors pass down. */
+function treeNode(raw, path, columns, size, color) {
+  if (!isObject(raw)) throw new Error(`a node should be an object { name, value, children }, not ${JSON.stringify(raw)}`);
+  const { children, ...rest } = raw;
+  if (children != null && !Array.isArray(children)) throw new Error(`the children of ${treePathText(path)} should be an array`);
+  color = raw.color ?? color;
+  const values = Object.fromEntries(columns.map((c) => [c, 0]));
+  let kids = null;
+  if (children?.length) {
+    const used = new Set();
+    kids = children.map((child, i) => {
+      if (!isObject(child)) throw new Error(`a node should be an object { name, value, children }, not ${JSON.stringify(child)}`);
+      // Siblings need different names, since a path is made of them: a second "a" is "a-1".
+      const base = String(child.name ?? i);
+      let name = base;
+      for (let k = 1; used.has(name); k++) name = `${base}-${k}`;
+      used.add(name);
+      return treeNode({ ...child, name }, [...path, name], columns, size, color ?? (path.length === 0 ? i + 1 : undefined));
+    });
+    for (const k of kids) for (const c of columns) values[c] += k.values[c];
+  } else for (const c of columns) values[c] = treeLeafValue(raw, c, path);
+  const name = String(raw.name ?? "");
+  const value = values[size];
+  const spec = { ...rest, name, path, value, values };
+  return { key: path.join("\u001f"), name, path, value, values, color, children: kids, spec };
+}
+
+/**
+ * A tree spec, normalized. The spec is a node { name, value, children, color, data }, where a
+ * leaf's value is a number or { column: number }, or an array of rows grouped by the `path`
+ * columns (split on `sep` if it's given). `columns` picks the value columns, else they're found;
+ * `size` is the one that's `value` (the first column by default). Every node gets its path
+ * (its names below the root), `value`, and `values` for all the columns.
+ */
+export function hierarchy(spec, opts = {}) {
+  let columns = treeList(opts.columns);
+  let tree;
+  if (Array.isArray(spec)) ({ tree, columns } = treeFromRows(spec, opts.path, columns, opts.sep, opts.size));
+  else if (isObject(spec)) {
+    tree = spec;
+    if (!columns.length) columns = [...treeColumns(spec)];
+  } else throw new Error("the expression should give a tree { name, children } or an array of rows");
+  if (opts.size && !columns.includes(opts.size)) {
+    columns = [...columns, opts.size];
+  }
+  const root = treeNode(tree, [], columns, opts.size || columns[0], undefined);
+  root.columns = columns;
+  return root;
+}
+
+/** The node at `path`, or null. */
+function nodeAt(root, path) {
+  let node = root;
+  for (const name of Array.isArray(path) ? path : []) {
+    node = node?.children?.find((k) => k.name === String(name));
+    if (!node) return null;
+  }
+  return node;
+}
+
+/** The deepest parent along `path`: the node itself if it has children, else the one above it. */
+function deepestParent(root, path) {
+  let node = root;
+  for (const name of Array.isArray(path) ? path : []) {
+    const next = node.children?.find((k) => k.name === String(name));
+    if (!next?.children) break;
+    node = next;
+  }
+  return node;
+}
+
+/** An element with a class and, optionally, text. */
+const treeEl = (tag, className, text) => Object.assign(document.createElement(tag), { className, ...(text != null && { textContent: text }) });
+
+const treePathOf = (value) => (Array.isArray(value) ? value.map(String) : Array.isArray(value?.path) ? value.path.map(String) : null);
+
+/**
+ * The base of <t-treemap> and <t-nested-table>. It evaluates the expression (in a
+ * <script type="text/plain"> or at `src`), builds the tree, and keeps two variables:
+ * `name`, the focused path (an array of names, [] for the root), and `hover`, the node
+ * under the pointer. Subclasses implement build() and draw(), and call focus() and hoverOn().
+ */
+class TreeElement extends TangleElement {
+  static observedAttributes = ["path", "value", "columns", "sep", "format", "height", "depth", "expand", "percent"];
+
+  connectedCallback() {
+    this._source ??= this.hasAttribute("src")
+      ? fetch(this.getAttribute("src")).then((r) => {
+          if (!r.ok) throw new Error(`${this.getAttribute("src")}: ${r.status}`);
+          return r.text();
+        })
+      : Promise.resolve(this.querySelector("script")?.textContent ?? this.textContent);
+    // The path starts at the top, so expressions can read it before the tree has loaded.
+    const name = this.getAttribute("name");
+    if (name) declareMeta(this.scope, name, {}, []);
+    if (!this._box) {
+      for (const child of [...this.childNodes]) if (child.nodeType === 3) child.remove(); // a bare expression's text
+      this.build();
+      this.append(this._box);
+    }
+    const token = (this._token = {});
+    this._source.then(
+      (expr) => {
+        if (this._token === token && this.isConnected) this.start(expr);
+      },
+      (error) => {
+        if (this._token === token) this.showError(error);
+      },
+    );
+  }
+
+  disconnectedCallback() {
+    this._token = null;
+    super.disconnectedCallback();
+  }
+
+  attributeChangedCallback() {
+    if (this._raw !== undefined) this.refresh();
+  }
+
+  start(expr) {
+    const scope = this.scope;
+    this.watch(() => {
+      let raw;
+      try {
+        // Inside the effect, so every variable the expression reads is tracked.
+        raw = evalWith(scope, expr, {});
+      } catch (error) {
+        this.showError(error);
+        return;
+      }
+      untracked(() => {
+        this._raw = raw;
+        this.refresh();
+      });
+    });
+    const name = this.getAttribute("name");
+    if (name) {
+      this.watch(() => {
+        const path = treePathOf(scope.get(name)) ?? [];
+        untracked(() => {
+          this._focus = path;
+          if (this._root) this.draw();
+        });
+      });
+    }
+    const hover = this.getAttribute("hover");
+    if (hover) {
+      this.watch(() => {
+        const path = treePathOf(scope.get(hover));
+        untracked(() => this.paintHover(path ? path.join("\u001f") : null));
+      });
+    }
+  }
+
+  /** The tree again, from the expression's last value and the attributes. */
+  refresh() {
+    try {
+      this._root = hierarchy(this._raw, {
+        path: this.getAttribute("path"),
+        columns: this.getAttribute("columns"),
+        size: this.getAttribute("value"),
+        sep: this.getAttribute("sep"),
+      });
+    } catch (error) {
+      this.showError(error);
+      return;
+    }
+    this._error?.remove();
+    if (!this._box.isConnected) this.append(this._box);
+    this._focus ??= [];
+    this.draw();
+    // The hovered node's object follows the new tree.
+    const hover = this.getAttribute("hover");
+    const was = hover ? treePathOf(this.scope.peek(hover)) : null;
+    if (was) {
+      const node = nodeAt(this._root, was);
+      this.scope.set(hover, node ? node.spec : null);
+    }
+  }
+
+  /** Focuses a path: through the name variable, so other elements on it follow. */
+  focus(path) {
+    const name = this.getAttribute("name");
+    if (name) this.scope.set(name, path);
+    else {
+      this._focus = path;
+      this.draw();
+    }
+  }
+
+  hoverOn(node) {
+    const key = node ? node.key : null;
+    if (key === this._hoverKey) return;
+    const hover = this.getAttribute("hover");
+    if (hover) this.scope.set(hover, node ? node.spec : null);
+    else this.paintHover(key);
+  }
+
+  /** Marks the hovered node; subclasses highlight it. */
+  paintHover(key) {
+    this._hoverKey = key;
+  }
+
+  /** The column that sizes things: the value attribute if it's a column, else the first. */
+  sizeColumn() {
+    const want = this.getAttribute("value");
+    return this._root.columns.includes(want) ? want : this._root.columns[0];
+  }
+
+  /** A column's value as text, by the format-<column> attribute, else format. */
+  formatColumn(col, value) {
+    return formatValue(value, this.getAttribute(`format-${col}`) || this.getAttribute("format") || undefined);
+  }
+
+  showError(error) {
+    this._box?.remove();
+    this._error ??= Object.assign(document.createElement("div"), { className: "tangle-tree-error" });
+    this._error.textContent = `${this.localName}: ${error.message}`;
+    this.append(this._error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// <t-treemap>: a hierarchy as nested rectangles, each as big as its value. The
+// tree, or rows grouped by the `path` columns, comes from an expression that reruns
+// when a variable it read changes (see core/tree.js). Clicking a parent zooms into
+// it and clicking a leaf picks it: either way, its path is the name variable.
+// ---------------------------------------------------------------------------
+
+const TREEMAP_HEADER = 18; // the strip with an open parent's name
+const TREEMAP_PAD = 2; // between an open parent's edge and its children
+const TREEMAP_MIN_OPEN_W = 40; // a parent smaller than this is drawn closed
+const TREEMAP_MIN_OPEN_H = TREEMAP_HEADER + 14;
+const TREEMAP_RATIO = (1 + Math.sqrt(5)) / 2; // the aspect ratio squarify aims for
+
+/**
+ * Squarified rectangles for `values` (largest first) in the box x0, y0, x1, y1, as
+ * [x0, y0, x1, y1] in the same order. After Bruls, Huizing and van Wijk, as d3 does it.
+ */
+function squarify(values, x0, y0, x1, y1) {
+  const out = [];
+  let total = values.reduce((a, b) => a + b, 0);
+  let i0 = 0;
+  const n = values.length;
+  while (i0 < n) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    let i1 = i0;
+    let sum = values[i1++];
+    let min = sum;
+    let max = sum;
+    const alpha = Math.max(dy / dx, dx / dy) / (total * TREEMAP_RATIO);
+    let beta = sum * sum * alpha;
+    let best = Math.max(max / beta, beta / min);
+    for (; i1 < n; i1++) {
+      const v = values[i1];
+      const s = sum + v;
+      const lo = Math.min(min, v);
+      const hi = Math.max(max, v);
+      beta = s * s * alpha;
+      const ratio = Math.max(hi / beta, beta / lo);
+      if (ratio > best) break;
+      [sum, min, max, best] = [s, lo, hi, ratio];
+    }
+    if (dx < dy) {
+      // A row across the top.
+      const y = total ? y0 + (dy * sum) / total : y1;
+      let x = x0;
+      for (let i = i0; i < i1; i++) {
+        const nx = i === i1 - 1 ? x1 : x + (sum ? (dx * values[i]) / sum : 0);
+        out.push([x, y0, nx, y]);
+        x = nx;
+      }
+      y0 = y;
+    } else {
+      // A column down the left.
+      const x = total ? x0 + (dx * sum) / total : x1;
+      let y = y0;
+      for (let i = i0; i < i1; i++) {
+        const ny = i === i1 - 1 ? y1 : y + (sum ? (dy * values[i]) / sum : 0);
+        out.push([x0, y, x, ny]);
+        y = ny;
+      }
+      x0 = x;
+    }
+    total -= sum;
+    i0 = i1;
+  }
+  return out;
+}
+
+/**
+ * The rectangles to draw for `view` in a width × height box, `depth` levels down. Each cell is
+ * { node, x0, y0, x1, y1, level, open }: an open cell is a parent drawn with a header strip
+ * and its children inside, a closed one is filled.
+ */
+export function treemapLayout(view, width, height, depth = 2) {
+  const cells = [];
+  const shown = (node) => node.children?.filter((k) => k.value > 0) ?? [];
+  const place = (node, x0, y0, x1, y1, level) => {
+    if (x1 - x0 < 1 || y1 - y0 < 1) return;
+    const kids = shown(node);
+    if (level > 0) {
+      const open = kids.length > 0 && level < depth && x1 - x0 >= TREEMAP_MIN_OPEN_W && y1 - y0 >= TREEMAP_MIN_OPEN_H;
+      cells.push({ node, x0, y0, x1, y1, level, open });
+      if (!open) return;
+      x0 += TREEMAP_PAD;
+      x1 -= TREEMAP_PAD;
+      y0 += TREEMAP_HEADER;
+      y1 -= TREEMAP_PAD;
+    } else if (!kids.length) {
+      if (node.value > 0) cells.push({ node, x0, y0, x1, y1, level: 1, open: false });
+      return;
+    }
+    kids.sort((a, b) => b.value - a.value);
+    const rects = squarify(kids.map((k) => k.value), x0, y0, x1, y1);
+    kids.forEach((k, i) => place(k, ...rects[i], level + 1));
+  };
+  place(view, 0, 0, width, height, 0);
+  return cells;
+}
+
+// <t-treemap name="focus" hover="h"><script type="text/plain">{ name, children }</script></t-treemap>
+// or rows: <t-treemap path="team project" value="hours"><script type="text/plain">rows</script>.
+class TTreemap extends TreeElement {
+  build() {
+    this._box = treeEl("div", "tangle-treemap");
+    this._crumbs = treeEl("nav", "tangle-treemap-crumbs");
+    this._crumbs.setAttribute("aria-label", "Zoom");
+    this._plot = treeEl("div", "tangle-treemap-plot");
+    this._plot.setAttribute("role", "group");
+    this._plot.setAttribute("aria-label", this.getAttribute("label") ?? "Treemap");
+    this._tip = treeEl("div", "tangle-treemap-tooltip");
+    this._tip.hidden = true;
+    this._box.append(this._crumbs, this._plot, this._tip);
+    this._cells = new Map(); // node key -> div, so a cell that stays moves instead of being redrawn
+
+    const cellOf = (event) => this._cells.get(event.target.closest?.(".tangle-treemap-cell")?.dataset.key);
+    this._plot.addEventListener("click", (event) => {
+      const cell = cellOf(event);
+      if (cell) this.choose(cell.__node);
+    });
+    this._box.addEventListener("keydown", (event) => {
+      const cell = cellOf(event);
+      if (cell && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        this.choose(cell.__node);
+      } else if (event.key === "Escape" && this._focus?.length) {
+        event.preventDefault();
+        this.focus(this._focus.slice(0, -1));
+      }
+    });
+    this._plot.addEventListener("pointermove", (event) => {
+      this._pointerIn = true;
+      const cell = cellOf(event);
+      this.hoverOn(cell ? cell.__node : null);
+      if (cell) this.moveTip(event);
+    });
+    // Only this treemap's own pointer or focus shows its tooltip, not a hover from another element.
+    this._plot.addEventListener("pointerleave", () => {
+      this._pointerIn = false;
+      this.hoverOn(null);
+    });
+    this._plot.addEventListener("focusin", (event) => {
+      const cell = cellOf(event);
+      this._pointerIn = Boolean(cell);
+      if (cell) this.hoverOn(cell.__node);
+    });
+    this._plot.addEventListener("focusout", () => {
+      this._pointerIn = false;
+      this.hoverOn(null);
+    });
+    new ResizeObserver(() => {
+      if (this._root && this._plot.clientWidth !== this._width) this.draw();
+    }).observe(this._plot);
+  }
+
+  /** A parent zooms in. A leaf is picked, and the view goes to its parent; picking it again lets go. */
+  choose(node) {
+    const picked = this._focus.length === node.path.length && node.path.every((n, i) => n === this._focus[i]);
+    this.focus(picked && !node.children ? node.path.slice(0, -1) : node.path);
+  }
+
+  draw() {
+    const root = this._root;
+    const view = (this._view = deepestParent(root, this._focus));
+    const picked = nodeAt(root, this._focus);
+    const pickedKey = picked && picked !== view ? picked.key : null;
+    const width = (this._width = this._plot.clientWidth || 640);
+    const height = Number(this.getAttribute("height")) || 400;
+    this._plot.style.height = `${height}px`;
+    this.drawCrumbs(view, pickedKey ? picked : null);
+    const depth = Math.max(1, Number(this.getAttribute("depth")) || 2);
+    const size = this.sizeColumn();
+    const keep = new Set();
+    for (const cell of treemapLayout(view, width, height, depth)) {
+      const { node } = cell;
+      keep.add(node.key);
+      let div = this._cells.get(node.key);
+      if (!div) {
+        div = treeEl("div", "tangle-treemap-cell");
+        div.dataset.key = node.key;
+        div.append(treeEl("span", "tangle-treemap-name"), treeEl("span", "tangle-treemap-value"));
+        this._cells.set(node.key, div);
+      }
+      div.__node = node;
+      const w = cell.x1 - cell.x0;
+      const h = cell.y1 - cell.y0;
+      Object.assign(div.style, { left: `${cell.x0}px`, top: `${cell.y0}px`, width: `${w}px`, height: `${h}px`, zIndex: cell.level });
+      div.style.setProperty("--cell", graphColor(node.color, null));
+      div.classList.toggle("is-open", cell.open);
+      div.classList.toggle("is-tiny", w < 28 || h < 15);
+      div.classList.toggle("is-short", h < 32);
+      div.classList.toggle("is-picked", node.key === pickedKey);
+            div.tabIndex = 0;
+      div.setAttribute("role", "button");
+      div.setAttribute("aria-label", `${node.name}: ${this.formatColumn(size, node.value)}${node.children ? ", zoom in" : ""}`);
+      div.firstChild.textContent = node.name;
+      div.lastChild.textContent = this.formatColumn(size, node.value);
+      if (!div.isConnected) this._plot.append(div);
+    }
+    for (const [key, div] of this._cells) {
+      if (keep.has(key)) continue;
+      div.remove();
+      this._cells.delete(key);
+    }
+    if (this._hoverKey && !keep.has(this._hoverKey)) this._tip.hidden = true;
+  }
+
+  /** The bar above: each step down to the view, as a button back to it, then a picked leaf. */
+  drawCrumbs(view, picked) {
+    const nodes = [this._root];
+    for (const name of view.path) nodes.push(nodes.at(-1).children.find((k) => k.name === name));
+    const size = this.sizeColumn();
+    const parts = [];
+    nodes.forEach((node, i) => {
+      if (i) parts.push(treeEl("span", "tangle-treemap-sep", "›"));
+      if (node === view) {
+        const here = treeEl("span", "tangle-treemap-crumb", node.name || "All");
+        here.setAttribute("aria-current", "location");
+        parts.push(here);
+      } else {
+        const button = treeEl("button", "tangle-treemap-crumb", node.name || "All");
+        button.type = "button";
+        button.addEventListener("click", () => this.focus(node.path));
+        parts.push(button);
+      }
+    });
+    if (picked) parts.push(treeEl("span", "tangle-treemap-sep", "›"), treeEl("span", "tangle-treemap-crumb is-picked", picked.name));
+    parts.push(treeEl("span", "tangle-treemap-total", this.formatColumn(size, (picked ?? view).value)));
+    this._crumbs.replaceChildren(...parts);
+  }
+
+  paintHover(key) {
+    super.paintHover(key);
+    // A node too deep to be drawn here, say hovered in a table, lights up the cell it's in.
+    const parts = key == null ? [] : key.split("\u001f");
+    let shown = null;
+    for (let i = parts.length; i > 0 && !shown; i--) if (this._cells.has(parts.slice(0, i).join("\u001f"))) shown = parts.slice(0, i).join("\u001f");
+    for (const [k, div] of this._cells) div.classList.toggle("is-hovered", k === shown);
+    const node = key == null ? null : this._cells.get(key)?.__node;
+    if (node && this._pointerIn) this.showTip(node);
+    else this._tip.hidden = true;
+  }
+
+  /** A tooltip with the node's path, its columns, its share of the view, and its data. */
+  showTip(node) {
+    const view = this._view;
+    const size = this.sizeColumn();
+    const share = view.value ? (100 * node.value) / view.value : 0;
+    const rows = [treeEl("strong", "", node.path.slice(view.path.length).join(" / ") || node.name)];
+    rows.push(treeEl("div", "", `${this.formatColumn(size, node.value)} · ${share < 1 ? share.toFixed(1) : Math.round(share)}% of ${view.name || "All"}`));
+    const extra = { ...Object.fromEntries(Object.entries(node.values).filter(([c]) => c !== size).map(([c, v]) => [c, this.formatColumn(c, v)])) };
+    if (isObject(node.spec.data)) Object.assign(extra, node.spec.data);
+    for (const [key, value] of Object.entries(extra)) {
+      const row = treeEl("div", "");
+      row.append(treeEl("span", "key", `${key} `), typeof value === "object" ? JSON.stringify(value) : String(value));
+      rows.push(row);
+    }
+    this._tip.replaceChildren(...rows);
+    this._tip.hidden = false;
+  }
+
+  moveTip(event) {
+    const box = this._box.getBoundingClientRect();
+    const tip = this._tip;
+    let x = event.clientX - box.left + 12;
+    if (x + tip.offsetWidth > box.width) x = Math.max(0, event.clientX - box.left - tip.offsetWidth - 12);
+    tip.style.left = `${x}px`;
+    tip.style.top = `${event.clientY - box.top + 12}px`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// <t-nested-table>: a hierarchy as a table whose rows open and close, with a
+// column per value and its share of the total. It reads the same trees and rows
+// as <t-treemap> (core/tree.js), and the same two variables: clicking a name puts
+// its path in the name variable, and opens the rows down to the path that's there.
+// ---------------------------------------------------------------------------
+
+// <t-nested-table name="focus" hover="h" path="team project"><script type="text/plain">rows</script></t-nested-table>
+class TNestedTable extends TreeElement {
+  build() {
+    this._box = treeEl("div", "tangle-nested-table");
+    this._table = treeEl("table", "");
+    this._table.setAttribute("aria-label", this.getAttribute("label") ?? "Table");
+    this._head = treeEl("thead", "");
+    this._body = treeEl("tbody", "");
+    this._table.append(this._head, this._body);
+    this._box.append(this._table);
+    this._open = null; // keys of the open rows, made on the first draw
+
+    const rowOf = (event) => event.target.closest?.("tr")?.__node;
+    this._body.addEventListener("click", (event) => {
+      const node = rowOf(event);
+      if (!node) return;
+      if (event.target.closest(".tangle-nested-table-toggle")) this.toggle(node);
+      else if (event.target.closest(".tangle-nested-table-name")) this.choose(node);
+    });
+    this._body.addEventListener("keydown", (event) => {
+      const node = rowOf(event);
+      if (!node?.children) return;
+      const open = this._open.has(node.key);
+      if ((event.key === "ArrowRight" && !open) || (event.key === "ArrowLeft" && open)) {
+        event.preventDefault();
+        this.toggle(node);
+      }
+    });
+    this._body.addEventListener("pointerover", (event) => {
+      const node = rowOf(event);
+      if (node) this.hoverOn(node);
+    });
+    this._body.addEventListener("pointerleave", () => this.hoverOn(null));
+    this._body.addEventListener("focusin", (event) => {
+      const node = rowOf(event);
+      if (node) this.hoverOn(node);
+    });
+    this._body.addEventListener("focusout", () => this.hoverOn(null));
+  }
+
+  /** Picks a row, and picking it again goes back to its parent. */
+  choose(node) {
+    const picked = this._focus.length === node.path.length && node.path.every((n, i) => n === this._focus[i]);
+    this.focus(picked ? node.path.slice(0, -1) : node.path);
+  }
+
+  toggle(node) {
+    if (this._open.has(node.key)) this._open.delete(node.key);
+    else this._open.add(node.key);
+    this.draw();
+  }
+
+  /** The columns that get a share: all of them, those the percent attribute names, or none. */
+  percentColumns(columns) {
+    const attr = this.getAttribute("percent");
+    if (attr == null || attr.trim() === "") return columns;
+    if (attr.trim() === "none") return [];
+    const want = attr.split(/[\s,]+/).filter(Boolean);
+    const unknown = want.filter((c) => !columns.includes(c));
+    if (unknown.length) throw new Error(`percent names ${unknown.join(", ")}, which isn't a column (the columns are ${columns.join(", ")})`);
+    return want;
+  }
+
+  draw() {
+    const root = this._root;
+    const columns = root.columns;
+    let percent;
+    try {
+      percent = this.percentColumns(columns);
+    } catch (error) {
+      this.showError(error);
+      return;
+    }
+    if (!this._open) {
+      // The rows above the expand depth start open.
+      const depth = Math.max(0, Number(this.getAttribute("expand") ?? 1));
+      this._open = new Set();
+      const walk = (node) => {
+        if (node.path.length >= depth || !node.children) return;
+        this._open.add(node.key);
+        node.children.forEach(walk);
+      };
+      walk(root);
+    }
+    // The focused path shows: the rows down to it are open, and so is it, if it has rows.
+    const focused = nodeAt(root, this._focus);
+    if (focused && this._focus.join("\u001f") !== this._shown) {
+      this._shown = this._focus.join("\u001f");
+      for (let i = 0; i <= focused.path.length; i++) this._open.add(focused.path.slice(0, i).join("\u001f"));
+      if (!focused.children) this._open.delete(focused.key);
+    }
+
+    const head = treeEl("tr", "");
+    head.append(treeEl("th", "tangle-nested-table-name-head", ""));
+    for (const c of columns) {
+      head.append(treeEl("th", "", c));
+      if (percent.includes(c)) head.append(treeEl("th", "tangle-nested-table-share", "%"));
+    }
+    this._head.replaceChildren(head);
+
+    const refocus = this._body.contains(document.activeElement) ? document.activeElement.closest("tr")?.__node?.key : null;
+    const pickedKey = focused && focused !== root ? focused.key : null;
+    const rows = [];
+    const add = (node) => {
+      const tr = treeEl("tr", "");
+      tr.__node = node;
+      tr.classList.toggle("is-picked", node.key === pickedKey);
+      tr.classList.toggle("is-hovered", node.key === this._hoverKey);
+      tr.classList.toggle("is-root", node === root);
+      const open = this._open.has(node.key);
+      const name = treeEl("td", "tangle-nested-table-label");
+      name.style.setProperty("--level", node.path.length);
+      if (node.children) {
+        const toggle = treeEl("button", "tangle-nested-table-toggle", open ? "▾" : "▸");
+        toggle.type = "button";
+        toggle.tabIndex = -1; // the name takes the focus; arrow keys open and close
+        toggle.setAttribute("aria-label", `${open ? "Close" : "Open"} ${node.name || "All"}`);
+        name.append(toggle);
+      } else name.append(treeEl("span", "tangle-nested-table-toggle", ""));
+      if (node.color != null) {
+        const swatch = treeEl("span", "tangle-nested-table-swatch");
+        swatch.style.setProperty("--cell", graphColor(node.color, null));
+        name.append(swatch);
+      }
+      const button = treeEl("button", "tangle-nested-table-name", node.name || "All");
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(node.key === pickedKey));
+      if (node.children) button.setAttribute("aria-expanded", String(open));
+      name.append(button);
+      tr.append(name);
+      for (const c of columns) {
+        tr.append(treeEl("td", "tangle-nested-table-number", this.formatColumn(c, node.values[c])));
+        if (percent.includes(c)) {
+          const share = root.values[c] ? node.values[c] / root.values[c] : 0;
+          const td = treeEl("td", "tangle-nested-table-share", `${(100 * share).toFixed(share < 0.1 ? 1 : 0)}%`);
+          td.style.setProperty("--share", `${Math.max(0, Math.min(1, share)) * 100}%`);
+          tr.append(td);
+        }
+      }
+      rows.push(tr);
+      if (open) node.children?.forEach(add);
+    };
+    add(root);
+    this._body.replaceChildren(...rows);
+    if (refocus != null) rows.find((tr) => tr.__node.key === refocus)?.querySelector(".tangle-nested-table-name")?.focus();
+  }
+
+  paintHover(key) {
+    super.paintHover(key);
+    for (const tr of this._body.children) tr.classList.toggle("is-hovered", tr.__node?.key === key);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // tangleCall: a <t-call> built from a JavaScript function's parameters.
 // ---------------------------------------------------------------------------
 
@@ -9702,6 +10432,8 @@ if (typeof window !== "undefined" && window.customElements) {
     "t-obsplot": TObsplot,
     "t-jsxgraph": TJsxgraph,
     "t-graph": TGraph,
+    "t-treemap": TTreemap,
+    "t-nested-table": TNestedTable,
     "t-panel": TPanel,
     "t-paint": TPaint,
   };

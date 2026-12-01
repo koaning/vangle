@@ -17,7 +17,7 @@ const GRAPH_HEAD = 7; // arrowhead length
 const GRAPH_HEAD_HALF = 3.5;
 
 const graphKey = String;
-const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+export const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** Ids made unique the way GraphWidget does: a second "a" becomes "a-1". */
 function uniqueId(id, used) {
@@ -98,14 +98,14 @@ export function graphData(spec) {
 }
 
 /** A color: a number n is the theme's --tangle-dag-n, and "a b" is a in light mode, b in dark. */
-function graphColor(color, fallback) {
+export function graphColor(color, fallback) {
   if (typeof color === "number") return `var(--tangle-dag-${(((Math.round(color) - 1) % 8) + 8) % 8 + 1})`;
   if (typeof color !== "string" || !color.trim()) return fallback;
   const parts = color.trim().split(/\s+/);
   return parts.length === 2 ? `light-dark(${parts[0]}, ${parts[1]})` : color;
 }
 
-const reducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+export const reducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 const radiusOf = (n) => Math.max(2, Number(n.size) || GRAPH_RADIUS);
 

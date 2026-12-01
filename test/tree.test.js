@@ -18,7 +18,7 @@ test("hierarchy: rows group by the path columns, and the same path adds up", () 
   assert.equal(web.children.length, 1);
   assert.deepEqual(web.children[0].spec.path, ["web", "search"]);
   assert.deepEqual(web.children[0].values, { hours: 6, tickets: 9 });
-  assert.deepEqual(web.children[0].spec.data, { hours: 4, tickets: 8, owner: "kim" });
+  assert.deepEqual(web.children[0].spec.data, { owner: "kim" }); // the columns are in values, not repeated in data
   // Colors come from the top-level branch.
   assert.deepEqual([data.color, data.children[1].color, web.color], [1, 1, 2]);
 });

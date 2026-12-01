@@ -1450,9 +1450,12 @@ t-graph[zoom] .tangle-graph-svg:active {
 }
 
 /* The breadcrumbs: each step is a button back up, then the total of what's shown. */
+/* One line that never wraps, so a deeper path can't push the map down. */
 .tangle-treemap-crumbs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
   align-items: baseline;
   gap: 4px;
   min-height: 22px;
@@ -1461,6 +1464,10 @@ t-graph[zoom] .tangle-graph-svg:active {
 
 /* Two classes, so a page's own button styles don't turn these into chips. */
 .tangle-treemap .tangle-treemap-crumb {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
   margin: 0;
   padding: 1px 4px;
   border: 0;

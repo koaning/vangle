@@ -17,6 +17,23 @@ bundles are stale.
 Modules import each other with relative named imports only. Each top-level name is declared
 in exactly one module.
 
+## No layout jitter
+
+This matters a lot. Text that changes as the reader moves the pointer or drags must never change
+the height of the page. A readout that's sometimes short and sometimes long enough to wrap onto a
+second line pushes everything below it up and down, and that jitter is the most annoying thing a
+page can do. Always prevent it:
+
+- Put a live readout (hover text, a file name, a long `<t-out>`) on a line of its own with
+  `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`. Or give it a fixed height
+  that the longest value fits in. Don't append it to the end of a sentence that can wrap.
+- Do the same in elements: bars, labels and captions that change with the data shouldn't wrap.
+  Give them one line, or a `min-height` that fits the most they can show.
+- Use `font-variant-numeric: tabular-nums` for numbers that change, so their width doesn't
+  change either.
+- Before you're done, hover and drag across the page at a narrow width and check that nothing
+  below moves.
+
 ## Show every change
 
 The user has to be able to inspect what you changed, so a change isn't done until it's running

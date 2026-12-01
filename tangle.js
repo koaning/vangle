@@ -9686,7 +9686,7 @@ function treeFromRows(rows, path, columns, sep, size) {
       const leaf = i === names.length - 1;
       if (!next) {
         next = leaf
-          ? { name, value: Object.fromEntries(columns.map((c) => [c, 0])), data: Object.fromEntries(Object.entries(row).filter(([k]) => !pathCols.includes(k))) }
+          ? { name, value: Object.fromEntries(columns.map((c) => [c, 0])), data: Object.fromEntries(Object.entries(row).filter(([k]) => !pathCols.includes(k) && !columns.includes(k))) }
           : { name, children: [] };
         (node.children ??= []).push(next);
         kids.set(name, next);

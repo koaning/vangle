@@ -1,0 +1,249 @@
+/* <t-treemap> and <t-nested-table> ------------------------------------------- */
+
+/* --cell is a node's color, from its top-level branch or its own color. */
+
+.tangle-treemap {
+  position: relative;
+  font: var(--tangle-chart-font);
+}
+
+/* The breadcrumbs: each step is a button back up, then the total of what's shown. */
+.tangle-treemap-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 0 4px;
+}
+
+/* Two classes, so a page's own button styles don't turn these into chips. */
+.tangle-treemap .tangle-treemap-crumb {
+  margin: 0;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.tangle-treemap button.tangle-treemap-crumb {
+  color: var(--tangle-accent);
+  cursor: pointer;
+}
+
+.tangle-treemap button.tangle-treemap-crumb:hover {
+  text-decoration: underline;
+}
+
+.tangle-treemap-crumb[aria-current] {
+  font-weight: 600;
+}
+
+.tangle-treemap-sep,
+.tangle-treemap-total {
+  opacity: 0.6;
+}
+
+.tangle-treemap-total {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.tangle-treemap-plot {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* A cell: a filled rectangle, or an open parent's frame with its name in a strip on top. */
+.tangle-treemap-cell {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 3px 5px;
+  border: 1px solid var(--tangle-surface);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--cell, var(--tangle-accent)) 42%, var(--tangle-surface));
+  cursor: pointer;
+  outline: none;
+  line-height: 1.15;
+  transition: left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease, background-color 0.15s;
+}
+
+.tangle-treemap-cell.is-open {
+  padding: 2px 5px;
+  background: color-mix(in srgb, var(--cell, var(--tangle-accent)) 14%, var(--tangle-surface));
+  flex-direction: row;
+  gap: 6px;
+}
+
+.tangle-treemap-cell:hover,
+.tangle-treemap-cell.is-hovered {
+  background: color-mix(in srgb, var(--cell, var(--tangle-accent)) 62%, var(--tangle-surface));
+}
+
+.tangle-treemap-cell.is-open:hover,
+.tangle-treemap-cell.is-open.is-hovered {
+  background: color-mix(in srgb, var(--cell, var(--tangle-accent)) 24%, var(--tangle-surface));
+}
+
+.tangle-treemap-cell.is-picked,
+.tangle-treemap-cell:focus-visible {
+  border: 2px solid currentColor;
+}
+
+.tangle-treemap-name,
+.tangle-treemap-value {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tangle-treemap-name {
+  font-weight: 600;
+}
+
+.tangle-treemap-value {
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.tangle-treemap-cell.is-open .tangle-treemap-name {
+  flex: 0 1 auto;
+}
+
+.tangle-treemap-cell.is-short:not(.is-open) .tangle-treemap-value,
+.tangle-treemap-cell.is-tiny > * {
+  display: none;
+}
+
+.tangle-treemap-tooltip {
+  position: absolute;
+  z-index: 100;
+  padding: 6px 9px;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 6px;
+  background: var(--tangle-surface);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tangle-treemap-tooltip[hidden] {
+  display: none;
+}
+
+.tangle-treemap-tooltip .key {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tangle-treemap-cell {
+    transition: none;
+  }
+}
+
+/* The nested table: a row per node, indented by --level, with the open rows' children below. */
+.tangle-nested-table {
+  overflow-x: auto;
+}
+
+.tangle-nested-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tangle-nested-table th {
+  text-align: right;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.tangle-nested-table td {
+  padding: 3px 8px;
+  vertical-align: middle;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.tangle-nested-table-label {
+  padding-left: calc(var(--level) * 1.1em + 4px) !important;
+  white-space: nowrap;
+}
+
+.tangle-nested-table .tangle-nested-table-toggle {
+  display: inline-block;
+  margin: 0;
+  width: 1.2em;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.tangle-nested-table-swatch {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.4em;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cell) 60%, var(--tangle-surface));
+}
+
+.tangle-nested-table .tangle-nested-table-name {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tangle-nested-table .tangle-nested-table-name:hover {
+  text-decoration: underline;
+}
+
+.tangle-nested-table-number {
+  text-align: right;
+}
+
+/* A share is its number over a bar as long as it. */
+td.tangle-nested-table-share {
+  min-width: 4.5em;
+  text-align: right;
+  opacity: 0.85;
+  background: linear-gradient(to right, color-mix(in srgb, var(--tangle-accent) 16%, transparent) var(--share), transparent var(--share)) no-repeat;
+  background-size: 100% 60%;
+  background-position: 0 50%;
+}
+
+.tangle-nested-table tr.is-root {
+  font-weight: 600;
+}
+
+.tangle-nested-table tbody tr.is-hovered {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.tangle-nested-table tr.is-picked {
+  background: color-mix(in srgb, var(--tangle-accent) 14%, transparent);
+}
+
+.tangle-nested-table tr.is-picked .tangle-nested-table-name {
+  font-weight: 600;
+}
+
+.tangle-tree-error {
+  color: #b3262e;
+  font: var(--tangle-chart-font);
+  white-space: pre-wrap;
+}

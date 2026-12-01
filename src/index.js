@@ -50,9 +50,12 @@ import { TVega, vegaBindings, diffRows } from "./elements/t-vega.js";
 import { TObsplot, plotOptions } from "./elements/t-obsplot.js";
 import { TJsxgraph } from "./elements/t-jsxgraph.js";
 import { TGraph, graphData } from "./elements/t-graph.js";
+import { TTreemap, treemapLayout } from "./elements/t-treemap.js";
+import { TNestedTable } from "./elements/t-nested-table.js";
+export { hierarchy } from "./core/tree.js";
 export { tangleCall } from "./call.js";
 
-export { buildRequest, inspectScope, layoutGraph, vegaBindings, diffRows, plotOptions, graphData };
+export { buildRequest, inspectScope, layoutGraph, vegaBindings, diffRows, plotOptions, graphData, treemapLayout };
 
 if (typeof window !== "undefined" && window.customElements) {
   listen();
@@ -81,6 +84,8 @@ if (typeof window !== "undefined" && window.customElements) {
     "t-obsplot": TObsplot,
     "t-jsxgraph": TJsxgraph,
     "t-graph": TGraph,
+    "t-treemap": TTreemap,
+    "t-nested-table": TNestedTable,
     "t-panel": TPanel,
     "t-paint": TPaint,
   };

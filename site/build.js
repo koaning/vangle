@@ -65,6 +65,7 @@ export const NAV = [
     ["gallery-attention", "Attention"],
     ["gallery-projectile", "Projectile motion with wind"],
     ["gallery-mcnugget", "McNugget numbers"],
+    ["gallery-treemap", "The project as a treemap"],
   ]],
   ["Reference", [
     ["javascript", "JavaScript API"],

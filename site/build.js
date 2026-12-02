@@ -116,8 +116,10 @@ export function page(name, md, root = false) {
 <nav class="docs-nav">
 <div class="docs-nav-top">
 <a class="brand" href="${up}index.html">vangle</a>
-${root ? "" : '<button class="theme-toggle" type="button" data-theme-toggle aria-label="Dark mode"></button>\n'}</div>
-<a class="github" href="${GITHUB}">${GITHUB_MARK}<span>View on GitHub</span></a>
+<span class="docs-nav-icons">
+<a class="github" href="${GITHUB}" aria-label="vangle on GitHub" title="vangle on GitHub">${GITHUB_MARK}</a>
+${root ? "" : '<button class="theme-toggle" type="button" data-theme-toggle aria-label="Dark mode"></button>\n'}</span>
+</div>
 ${nav}
 </nav>
 <main>

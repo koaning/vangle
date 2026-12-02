@@ -37,6 +37,7 @@ import { TLet } from "./elements/t-let.js";
 import { TOut } from "./elements/t-out.js";
 import { TChoice } from "./elements/t-choice.js";
 import { TSelect } from "./elements/t-select.js";
+import { TBtn } from "./elements/t-btn.js";
 import { TText } from "./elements/t-text.js";
 import { TCall } from "./elements/t-call.js";
 import { TFetch, buildRequest } from "./elements/t-fetch.js";
@@ -71,6 +72,7 @@ if (typeof window !== "undefined" && window.customElements) {
     "t-out": TOut,
     "t-choice": TChoice,
     "t-select": TSelect,
+    "t-btn": TBtn,
     "t-text": TText,
     "t-call": TCall,
     "t-fetch": TFetch,

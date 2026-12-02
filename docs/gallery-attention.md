@@ -36,9 +36,9 @@ is two numbers, so every matrix stays small enough to read.
     <div class="panel">
       <p class="step-head">Step <t-num name="step" min="1" max="7">1</t-num> of 7: <strong class="step-title"></strong></p>
       <div class="buttons">
-        <button type="button" data-go="-1">◀ Back</button>
-        <button type="button" data-go="1">Next ▶</button>
-        <button type="button" class="play">Play</button>
+        <t-btn data-go="-1">◀ Back</t-btn>
+        <t-btn data-go="1">Next ▶</t-btn>
+        <t-btn class="play">Play</t-btn>
       </div>
       <svg class="grids" viewBox="0 0 300 156" role="img" aria-label="What this step computes"></svg>
       <p class="step-text"></p>
@@ -395,7 +395,8 @@ The same layer, drawn as points. Pick whose output to follow: the query of
   .attention-demo .panel p { margin: 0.5rem 0; }
   .attention-demo .step-text { min-height: 6.5em; }
   .attention-demo .buttons { display: flex; gap: 0.4rem; }
-  .attention-demo .buttons button { margin: 0; }
+  /* Play becomes Pause: wide enough for both, so the label swap doesn't move it. */
+  .attention-demo .play { min-width: 4.6em; }
 
   .attention-demo .flow text { fill: currentColor; text-anchor: middle; dominant-baseline: middle; }
   .attention-demo .flow .sub { font-size: 10px; }

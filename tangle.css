@@ -189,6 +189,86 @@ t-select::after {
   font-size: 0.75em;
 }
 
+/* Buttons ----------------------------------------------------------------- */
+
+t-btn {
+  --tangle-btn: var(--tangle-color, var(--tangle-accent));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  box-sizing: border-box;
+  padding: 0.3em 0.85em;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 6px;
+  background: var(--tangle-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9em;
+  line-height: 1.3;
+  /* A label never wraps, and its numbers keep their width. */
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  vertical-align: baseline;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+/* Hover and press darken the button a little, in its own text color: no colored fill. */
+t-btn.is-hovered {
+  border-color: color-mix(in srgb, currentColor 45%, transparent);
+  background: color-mix(in srgb, currentColor 5%, var(--tangle-surface));
+}
+
+t-btn:active {
+  background: color-mix(in srgb, currentColor 11%, var(--tangle-surface));
+}
+
+t-btn:focus-visible {
+  outline: 2px solid var(--tangle-btn);
+  outline-offset: 2px;
+}
+
+/* A toggle that is on looks pushed in. */
+t-btn.is-on {
+  border-color: color-mix(in srgb, currentColor 55%, transparent);
+  background: color-mix(in srgb, currentColor 10%, var(--tangle-surface));
+  box-shadow: inset 0 1px 2px color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* For a second after a press, a ring in the accent color fades out. */
+t-btn.is-recent {
+  animation: tangle-btn-recent 1s ease-out;
+}
+
+@keyframes tangle-btn-recent {
+  from { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tangle-btn) 45%, transparent); }
+  to { box-shadow: 0 0 0 3px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  t-btn.is-recent {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--tangle-btn) 35%, transparent);
+  }
+}
+
+/* The main action: the accent color for its text and border, still without a fill. */
+t-btn[variant="primary"] {
+  border-color: color-mix(in srgb, var(--tangle-btn) 70%, transparent);
+  color: var(--tangle-btn);
+  font-weight: 600;
+}
+
+t-btn[disabled] {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
 /* Editable text ----------------------------------------------------------- */
 
 t-text {

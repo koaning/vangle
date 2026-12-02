@@ -19,8 +19,13 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
   step, so nothing below it moves. `name="step"` puts the step in a variable, so a chart or a
   simulation can change with the story. A `step` event fires before anything redraws, and the
   classes `is-stepping`, `is-stepping-forward` and `is-stepping-back` let CSS animate what a new
-  step draws. On the docs page, each chart's line moves to the new step's shape, with the old
-  one dashed in its wake. The docs page tells a skydive, adding air, a parachute and wind one step at a time.
+  step draws. The docs page tells a skydive, adding air, a parachute and wind one step at a
+  time, and each chart's line moves to the new step's shape, with the old one dashed in its wake.
+- `vangle.Page`, a widget for [marimo](https://marimo.io) and other notebooks that run
+  [anywidget](https://anywidget.dev). It renders vangle Markdown, and the variables you list in
+  `expose` become attributes in Python: `page.w` follows the reader's drag, and `page.w = 10`
+  moves the number on the page. It isn't on PyPI yet; see
+  [its README](https://github.com/koaning/vangle/tree/main/python) to run it from the repository.
 - [How it works inside](internals.md) explains the layers, and what happens when you drag, as
   stories you click through.
 - The [matrix gallery page](gallery-matrix.md) previews a preset while you hover it, and the
@@ -30,6 +35,8 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ### Fixed
 
+- Dragging a number works inside a shadow root, for example in a web component or a notebook
+  widget.
 - Inside a native `<dialog>`, the click-to-type field of a `<t-num>` and the menu of a
   `<t-select>` open in the dialog. Before, in a modal dialog, they opened behind its backdrop and
   couldn't be used.

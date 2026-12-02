@@ -48,6 +48,7 @@ import { TTag } from "./elements/t-tag.js";
 import { TMath } from "./elements/t-math.js";
 import { TFormulaDag } from "./elements/t-formula-dag.js";
 import { TFlow } from "./elements/t-flow.js";
+import { TStory, TStep } from "./elements/t-story.js";
 import { TVega, vegaBindings, diffRows } from "./elements/t-vega.js";
 import { TObsplot, plotOptions } from "./elements/t-obsplot.js";
 import { TJsxgraph } from "./elements/t-jsxgraph.js";
@@ -83,6 +84,8 @@ if (typeof window !== "undefined" && window.customElements) {
     "t-math": TMath,
     "t-formula-dag": TFormulaDag,
     "t-flow": TFlow,
+    "t-story": TStory,
+    "t-step": TStep,
     "t-vega": TVega,
     "t-obsplot": TObsplot,
     "t-jsxgraph": TJsxgraph,

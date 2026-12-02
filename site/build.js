@@ -38,6 +38,7 @@ export const NAV = [
     ["t-math", "<code>&lt;t-math&gt;</code>"],
     ["t-formula-dag", "<code>&lt;t-formula-dag&gt;</code>"],
     ["t-flow", "<code>&lt;t-flow&gt;</code>"],
+    ["t-story", "<code>&lt;t-story&gt;</code>"],
     ["t-vega", "<code>&lt;t-vega&gt;</code>"],
     ["t-obsplot", "<code>&lt;t-obsplot&gt;</code>"],
     ["t-jsxgraph", "<code>&lt;t-jsxgraph&gt;</code>"],

@@ -100,6 +100,7 @@ RSS readers and no-JS browsers still get a readable sentence.
 | [`<t-call>`](t-call.md) | A function call whose arguments the reader can change, with the result as a variable. |
 | [`<t-tag>`](t-tag.md) | An HTML tag whose attributes the reader can change, with the live element below it. |
 | [`<t-math>`](t-math.md) | A KaTeX formula with draggable parameters and live results. |
+| [`<t-story>`](t-story.md) | A story told in steps: a chain of boxes, and the active step's text beside it. |
 | [`<t-graph>`](t-graph.md) | A network of nodes and edges that changes with the variables, with the picked and hovered node as variables. |
 | [`<t-treemap>`](t-treemap.md) | A hierarchy as nested rectangles that zoom, with the zoomed-into path as a variable. |
 | [`<t-nested-table>`](t-nested-table.md) | A hierarchy as a table whose rows open and close, with totals and shares. |

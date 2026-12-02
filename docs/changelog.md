@@ -17,8 +17,9 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
   the active step's text sits beside it, with ‹ › and the step's title on a bar above. The reader
   clicks through it; the page never scrolls by itself. The text panel is as tall as the longest
   step, so nothing below it moves. `name="step"` puts the step in a variable, so a chart or a
-  simulation can change with the story, and the class `is-stepping` lets CSS animate what a new
-  step draws. The docs page tells a skydive, adding air, a parachute and wind one step at a time.
+  simulation can change with the story. The classes `is-stepping`, `is-stepping-forward` and
+  `is-stepping-back` let CSS animate what a new step draws, such as the old line turning into
+  the dashed one. The docs page tells a skydive, adding air, a parachute and wind one step at a time.
 - [How it works inside](internals.md) explains the layers, and what happens when you drag, as
   stories you click through.
 - The [matrix gallery page](gallery-matrix.md) previews a preset while you hover it, and the

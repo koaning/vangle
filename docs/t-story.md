@@ -59,8 +59,8 @@ can change with the story.
         y: { domain: [0, h0], label: "altitude (m)" },
         marks: [
           step >= 3 ? Plot.ruleY([pull], { strokeOpacity: 0.3, strokeDasharray: "2 3" }) : null,
-          before ? Plot.line(before.rows, { x: "t", y: "h", stroke: "currentColor", strokeOpacity: 0.45, strokeDasharray: "3 3" }) : null,
-          Plot.line(now.rows, { x: "t", y: "h", stroke: "var(--tangle-accent)", strokeWidth: 2, className: "jump-new" }),
+          before ? Plot.line(before.rows, { x: "t", y: "h", stroke: "currentColor", strokeOpacity: 0.45, strokeDasharray: "3 3", className: "jump-before" }) : null,
+          Plot.line(now.rows, { x: "t", y: "h", stroke: "var(--tangle-accent)", strokeWidth: 2, className: "jump-now" }),
         ],
       }
       </script>
@@ -74,8 +74,8 @@ can change with the story.
         y: { domain: [0, h0], label: "altitude (m)" },
         marks: [
           step >= 3 ? Plot.ruleY([pull], { strokeOpacity: 0.3, strokeDasharray: "2 3" }) : null,
-          before ? Plot.line(before.rows, { x: "speed", y: "h", stroke: "currentColor", strokeOpacity: 0.45, strokeDasharray: "3 3" }) : null,
-          Plot.line(now.rows, { x: "speed", y: "h", stroke: "var(--tangle-accent)", strokeWidth: 2, className: "jump-new" }),
+          before ? Plot.line(before.rows, { x: "speed", y: "h", stroke: "currentColor", strokeOpacity: 0.45, strokeDasharray: "3 3", className: "jump-before" }) : null,
+          Plot.line(now.rows, { x: "speed", y: "h", stroke: "var(--tangle-accent)", strokeWidth: 2, className: "jump-now" }),
         ],
       }
       </script>
@@ -96,17 +96,39 @@ can change with the story.
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: 0 1.5rem;
   }
-  /* Right after a step change, the new path draws itself from the top down. */
-  .jump.is-stepping .jump-new path {
+  /* Right after a step change, this step's path draws itself from the top down. */
+  .jump.is-stepping .jump-now path {
     stroke-dasharray: 5000;
     animation: jump-draw 900ms ease-out;
+  }
+  /* One step on, the blue path stays where it was and turns into the dashed one. */
+  .jump.is-stepping-forward .jump-before path {
+    animation: jump-to-before 700ms ease-in-out;
+  }
+  /* One step back, it's the other way round: the dashed path turns blue, and the
+     step before that fades in. */
+  .jump.is-stepping-back .jump-now path {
+    animation: jump-to-now 700ms ease-in-out;
+  }
+  .jump.is-stepping-back .jump-before path {
+    animation: jump-fade-in 700ms ease-in;
   }
   @keyframes jump-draw {
     from { stroke-dashoffset: 5000; }
     to { stroke-dashoffset: 0; }
   }
+  @keyframes jump-to-before {
+    from { stroke: var(--tangle-accent); stroke-opacity: 1; stroke-width: 2; stroke-dasharray: 3 0; }
+  }
+  @keyframes jump-to-now {
+    from { stroke: currentColor; stroke-opacity: 0.45; stroke-width: 1.5; stroke-dasharray: 3 3; }
+    to { stroke-dasharray: 3 0; }
+  }
+  @keyframes jump-fade-in {
+    from { stroke-opacity: 0; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .jump.is-stepping .jump-new path { animation: none; }
+    .jump .jump-now path, .jump .jump-before path { animation: none !important; }
   }
 </style>
 
@@ -191,16 +213,27 @@ slows the fall in the fourth.
 
 Right after the step changes, the story's `<t-scope>` (or, outside one, the page) has the
 class `is-stepping` for a second. Use it to animate what a new step draws, and not every redraw
-while the reader drags. Above, the new paths draw themselves from the top down:
+while the reader drags. A move of exactly one step also adds `is-stepping-forward` or
+`is-stepping-back`. Above, the new path draws itself from the top down, and going forward the
+blue path turns into the dashed one, which is what it now is. Going back, the dashed one turns
+blue:
 
 ```css
-.jump.is-stepping .jump-new path {   /* className: "jump-new" on the Plot.line */
+/* className: "jump-now" and "jump-before" on the two Plot.lines */
+.jump.is-stepping .jump-now path {
   stroke-dasharray: 5000;
   animation: jump-draw 900ms ease-out;
+}
+.jump.is-stepping-forward .jump-before path {
+  animation: jump-to-before 700ms ease-in-out;
 }
 @keyframes jump-draw {
   from { stroke-dashoffset: 5000; }
   to { stroke-dashoffset: 0; }
+}
+@keyframes jump-to-before {
+  /* from how the blue line looks, to how the dashed one does */
+  from { stroke: var(--tangle-accent); stroke-opacity: 1; stroke-width: 2; stroke-dasharray: 3 0; }
 }
 ```
 

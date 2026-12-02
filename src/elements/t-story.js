@@ -2,8 +2,9 @@ import { untracked } from "../core/signals.js";
 import { TangleElement, Base, declareMeta } from "../core/element.js";
 import { NAME_RE } from "../core/scope.js";
 
-// How long the class is-stepping stays on after a step changes, for animations.
+// How long the is-stepping classes stay on after a step changes, for animations.
 const STORY_STEPPING = 1000;
+const STORY_STEPPING_CLASSES = ["is-stepping", "is-stepping-forward", "is-stepping-back"];
 
 /** A step number from an attribute: 1-based, kept within 1…count. */
 export function clampStep(value, count) {
@@ -171,17 +172,24 @@ export class TStory extends TangleElement {
   show(value) {
     const count = this._steps.length;
     const n = clampStep(value, count);
+    // After a change, the story's scope (or the page) has the class is-stepping for a
+    // moment, so CSS can animate what the new step draws, and not every redraw. A move
+    // of one step also adds is-stepping-forward or is-stepping-back, so the line that
+    // was this step's can turn into the one that's now the step before, or back. The
+    // classes go on before the variable changes, so they're there when charts redraw.
+    if (this._step && n !== this._step) {
+      const host = this.closest("t-scope") ?? document.documentElement;
+      const delta = n - this._step;
+      host.classList.remove(...STORY_STEPPING_CLASSES);
+      host.classList.add("is-stepping");
+      if (delta === 1) host.classList.add("is-stepping-forward");
+      if (delta === -1) host.classList.add("is-stepping-back");
+      clearTimeout(this._stepping);
+      this._stepping = setTimeout(() => host.classList.remove(...STORY_STEPPING_CLASSES), STORY_STEPPING);
+    }
     // Setting the variable to 9 in a story of 4 shows step 4, and puts 4 back.
     if (this._name && this.isConnected && this.scope.peek(this._name) !== n) this.scope.set(this._name, n);
     if (n === this._step) return;
-    // After a change, the story's scope (or the page) has the class is-stepping for a
-    // moment, so CSS can animate what the new step draws, and not every redraw.
-    if (this._step) {
-      const host = this.closest("t-scope") ?? document.documentElement;
-      host.classList.add("is-stepping");
-      clearTimeout(this._stepping);
-      this._stepping = setTimeout(() => host.classList.remove("is-stepping"), STORY_STEPPING);
-    }
     this._step = n;
     this._steps.forEach((step, i) => {
       const active = i + 1 === n;

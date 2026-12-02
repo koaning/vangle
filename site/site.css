@@ -190,27 +190,17 @@ body.docs main { min-width: 0; }
   padding: 2.5rem 0.5rem 2rem;
   font: 0.86rem/1.5 var(--sans);
 }
-.docs-nav-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
-/* The repository, as a button-like row under the name. */
+.docs-nav-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+/* The repository's mark and the theme toggle, side by side at the right. The
+   link's padding makes it as tall as the toggle, so the two hover alike. */
+.docs-nav-icons { display: flex; align-items: center; gap: 0.15rem; }
 .docs-nav .github {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-  padding: 0.4rem 0.65rem;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--panel);
-  color: var(--ink);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-decoration: none;
-  transition: border-color 120ms;
+  padding: 0.3rem 0.4rem;
+  border-radius: 5px;
+  color: var(--muted);
 }
-.docs-nav .github svg { flex: none; }
-.docs-nav .github span { overflow: hidden; text-overflow: ellipsis; }
-.docs-nav .github:hover { border-color: var(--muted); }
+.docs-nav .github:hover { background: var(--panel); color: var(--ink); }
 /* Nav groups are <details>: click a heading to fold its links away. */
 .docs-nav details { margin: 1.1rem 0 0; font-size: inherit; }
 .docs-nav summary {

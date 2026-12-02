@@ -27,3 +27,9 @@
   border-color: var(--tangle-error);
   color: var(--tangle-error);
 }
+
+/* Opened from inside a <t-popover>, it's a popover too: undo the browser's popover styles. */
+.tangle-editor[popover] {
+  inset: auto;
+  margin: 0;
+}

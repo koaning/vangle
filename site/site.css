@@ -190,8 +190,27 @@ body.docs main { min-width: 0; }
   padding: 2.5rem 0.5rem 2rem;
   font: 0.86rem/1.5 var(--sans);
 }
-.docs-nav-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
-.docs-nav .brand { color: var(--ink); font-weight: 700; font-size: 1rem; text-decoration: none; }
+.docs-nav-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+/* The repository, as a button-like row under the name. */
+.docs-nav .github {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-decoration: none;
+  transition: border-color 120ms;
+}
+.docs-nav .github svg { flex: none; }
+.docs-nav .github span { overflow: hidden; text-overflow: ellipsis; }
+.docs-nav .github:hover { border-color: var(--muted); }
 /* Nav groups are <details>: click a heading to fold its links away. */
 .docs-nav details { margin: 1.1rem 0 0; font-size: inherit; }
 .docs-nav summary {

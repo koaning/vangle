@@ -15,9 +15,12 @@ https://koaning.github.io/vangle/
 Load it from jsDelivr:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/koaning/vangle@v0.1.0/tangle.min.css">
-<script type="module" src="https://cdn.jsdelivr.net/gh/koaning/vangle@v0.1.0/tangle.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.css">
+<script type="module" src="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.js"></script>
 ```
+
+These serve the newest release. To keep a page on one release, add `@v` and its version after
+`vangle`. The versions are in the [changelog](docs/changelog.md).
 
 Or copy `tangle.js` and `tangle.css` into your site and point the two tags at them. If you
 import from vangle in your own modules, use the same URL as the `<script>` tag, or the page
@@ -30,3 +33,8 @@ and the styles in `src/css/`. `make build` bundles it into `tangle.js` and `tang
 which are committed because they're what pages load, and rebuilds the docs. `make test`
 fails if the bundles are out of date. `make dev` serves the docs at http://localhost:8000
 and rebuilds and reloads when anything changes.
+
+The version is written in one place, `package.json`. Each pull request adds a line to
+`docs/changelog.md` under "Unreleased". To release, bump the version in `package.json` in a commit on
+`main`, then run `make release`. It dates the changelog's notes, tags `v<version>`, pushes, and
+makes a GitHub release. jsDelivr serves the new tag from then on.

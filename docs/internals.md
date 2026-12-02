@@ -28,49 +28,39 @@ read. The last line, [`<t-debug>`](t-debug.md), draws the graph vangle builds fr
 
 Your HTML talks to three layers of JavaScript in `tangle.js`:
 
-<t-flow class="boxes">
-  <div id="html"><strong>Your HTML</strong><br><code>&lt;t-num&gt;</code>, <code>&lt;t-let&gt;</code>, <code>&lt;t-out&gt;</code></div>
-  <div id="elements"><strong>Elements</strong><br>a web component for each tag<small>each one reads its attributes when it's added to the page</small></div>
-  <div id="scope"><strong>Scope</strong><br><code>cookies = 3</code><br><code>calories = cookies * 50</code><small>one for the page, or one per &lt;t-scope&gt;</small></div>
-  <div id="signals"><strong>Signals</strong><br>who read what, and who to tell<small>a change re-runs whatever read the variable</small></div>
-  <script type="text/plain">
-  {
-    infer: false,
-    edges: [
-      ["html", "elements", "tangle.js turns them into web components"],
-      ["elements", "scope", "declare, define and read variables"],
-      ["scope", "signals", "each variable is a signal"],
-    ],
-  }
-  </script>
-</t-flow>
-
-<style>
-  .boxes .tangle-flow-body > div {
-    width: 21rem;
-    padding: 0.6rem 1rem;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--panel);
-    text-align: center;
-    line-height: 1.5;
-  }
-  .boxes .tangle-flow-body code { font-size: 0.85em; }
-  .boxes .tangle-flow-label {
-    font-family: inherit;
-    font-style: italic;
-    font-size: 0.85rem;
-    line-height: 1.3;
-    color: var(--muted);
-  }
-  .boxes .tangle-flow-body small {
-    display: block;
-    margin-top: 0.3rem;
-    color: var(--muted);
-    font-size: 0.8em;
-    line-height: 1.35;
-  }
-</style>
+<t-story>
+  <t-step>
+    <header><strong>Your HTML</strong><small><code>&lt;t-num&gt;</code>, <code>&lt;t-let&gt;</code>, <code>&lt;t-out&gt;</code></small></header>
+    <p>You write ordinary HTML with a few new tags in it. <code>&lt;t-num name="cookies"&gt;</code>
+      is a number the reader can drag, <code>&lt;t-let name="calories" expr="cookies * 50"&gt;</code>
+      is a formula, and <code>&lt;t-out expr="calories"&gt;</code> shows a result. Until
+      <code>tangle.js</code> loads, the browser treats them as unknown tags and shows their
+      text as it is.</p>
+  </t-step>
+  <t-step arrow="tangle.js turns them into web components">
+    <header><strong>Elements</strong><small>a web component for each tag</small></header>
+    <p><code>tangle.js</code> registers a web component for each tag. When one is added to the
+      page, the browser runs its code, and it reads its attributes: the <code>name</code>, the
+      <code>expr</code>, the <code>min</code> and <code>max</code>. Then it finds its scope and
+      tells it which variables it declares, defines and reads.</p>
+  </t-step>
+  <t-step arrow="declare, define and read variables">
+    <header><strong>Scope</strong><small><code>cookies = 3</code><br><code>calories = cookies * 50</code></small></header>
+    <p>A scope is the set of variables the elements share. The <code>&lt;t-num&gt;</code>
+      declares <code>cookies</code> and sets it to 3, and the <code>&lt;t-let&gt;</code> defines
+      <code>calories</code> as a formula over it.</p>
+    <p>The page has one scope, and each <code>&lt;t-scope&gt;</code> makes its own, so two
+      examples on one page can each have a <code>cookies</code> without clashing.</p>
+  </t-step>
+  <t-step arrow="each variable is a signal">
+    <header><strong>Signals</strong><small>who read what, and who to tell</small></header>
+    <p>Each variable is a signal: a value that remembers who read it. When the
+      <code>&lt;t-out&gt;</code> computes <code>calories</code>, the signal notes that it read
+      it, and <code>calories</code> notes that it read <code>cookies</code>. So when
+      <code>cookies</code> changes, the signals know exactly what to re-run, and nothing
+      else runs.</p>
+  </t-step>
+</t-story>
 
 ## Reading it from JavaScript
 
@@ -125,26 +115,29 @@ Here are the steps, in order. The boxes have their own live `cookies` and `calor
 number in the first box and watch the last one follow.
 
 <t-scope>
-<t-flow class="boxes">
-  <div id="drag"><strong>1. You drag</strong><br>cookies = <t-num name="cookies" min="0" max="30">3</t-num><small>the number sets one variable</small></div>
-  <div id="mark"><strong>2. Marked out of date</strong><br><code>calories</code>, then the <code>&lt;t-out&gt;</code><small>nothing is recomputed yet</small></div>
-  <div id="redraw"><strong>3. Redrawn, once</strong><br><t-out expr="calories">150</t-out> calories<small>the &lt;t-out&gt; reads calories, which recomputes</small></div>
-  <t-let name="calories" expr="cookies * 50"></t-let>
-  <script type="text/plain">
-  {
-    infer: false,
-    edges: [
-      ["drag", "mark", "everything that read cookies is told"],
-      ["mark", "redraw", "in a microtask, before the next mouse move"],
-    ],
-  }
-  </script>
-</t-flow>
+<t-story>
+  <t-step>
+    <header><strong>1. You drag</strong><small>cookies = <t-num name="cookies" min="0" max="30">3</t-num></small></header>
+    <p>Dragging the number sets one variable, <code>cookies</code>, once for every mouse move
+      that changes it. There's no throttle: this happens while you're still dragging.</p>
+  </t-step>
+  <t-step arrow="everything that read cookies is told">
+    <header><strong>2. Marked out of date</strong><small><code>calories</code>, then the <code>&lt;t-out&gt;</code></small></header>
+    <p><code>cookies</code> tells everything that read it that it's out of date: the formula
+      <code>calories</code>, and through it the <code>&lt;t-out&gt;</code> that shows it. They're
+      only marked. Nothing is recomputed yet, so if one move changes several variables, no
+      work is done twice.</p>
+  </t-step>
+  <t-step arrow="in a microtask, before the next mouse move">
+    <header><strong>3. Redrawn, once</strong><small><t-out expr="calories">150</t-out> calories</small></header>
+    <p>As soon as the code handling the move is done, in a microtask, each marked element
+      redraws once, with the final values. The <code>&lt;t-out&gt;</code> reads
+      <code>calories</code>, which sees that it's out of date and recomputes from
+      <code>cookies</code>. All of this happens before the next mouse move.</p>
+  </t-step>
+</t-story>
+<t-let name="calories" expr="cookies * 50"></t-let>
 </t-scope>
-
-There's no throttle. This happens for every mouse move that changes the value, while you're
-still dragging: the redraws run in a microtask, as soon as the code handling that move is done.
-Even if one move changes several variables, each element redraws only once, with the final values.
 
 You never write an `update()` function. Reading a variable is enough to subscribe to it.
 

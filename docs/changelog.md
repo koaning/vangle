@@ -6,6 +6,8 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-02
+
 ### Added
 
 - [`<t-btn>`](t-btn.md): a button with vangle's look. `name="runs"` adds one to `runs` per

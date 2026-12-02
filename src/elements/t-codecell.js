@@ -3,6 +3,7 @@ import { createRunner, cellInputs, enginesVersion } from "../core/engines.js";
 import { loadCodemirror } from "../core/load.js";
 import { TangleElement, validName } from "../core/element.js";
 import { preview } from "./t-debug.js";
+import { scrubTarget, scrubbed } from "../core/scrub.js";
 
 // ---------------------------------------------------------------------------
 // Code cells: <t-codecell> is code the reader edits, run in a sandbox, with its
@@ -26,7 +27,8 @@ const sameInputs = (a, b) => {
 // variable it mentions, changes, and its result goes into the variable `name`.
 // While it runs, the old result stays and elements that show it dim. Below the
 // editor are anything it logged and errors, and with `output` the result too.
-// With `copy`, a button puts the code on the clipboard.
+// With `copy`, a button puts the code on the clipboard. With `scrub`, dragging a
+// number in the code sideways changes it, and the cell runs as it changes.
 export class TCodeCell extends TangleElement {
   connectedCallback() {
     this._name = this.hasAttribute("name") ? validName(this) : null;
@@ -117,8 +119,7 @@ export class TCodeCell extends TangleElement {
         if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
         event.preventDefault();
         event.stopPropagation();
-        clearTimeout(this._typing);
-        this._code.value = this.text();
+        this.runNow();
         this._force.value++;
       },
       true,
@@ -141,7 +142,7 @@ export class TCodeCell extends TangleElement {
       doc: this._code.peek(),
       extensions: [
         basicSetup,
-        lang === "js" ? [javascript(), this.pageMarks(cm)] : [],
+        lang === "js" ? [javascript(), this.pageMarks(cm), this.hasAttribute("scrub") ? this.scrubber(cm) : []] : [],
         syntaxHighlighting(classHighlighter),
         EditorView.contentAttributes.of({ "aria-label": this.getAttribute("label") ?? `${this._name ?? "code"} (${lang})` }),
         EditorView.updateListener.of((update) => {
@@ -217,6 +218,68 @@ export class TCodeCell extends TangleElement {
     );
   }
 
+  /**
+   * Dragging a number sideways rewrites it, two pixels a step. The step follows its decimals:
+   * `0.004` moves by 0.001 and `500` by 1. Shift is ×10, and Alt adds a decimal.
+   */
+  scrubber({ EditorView }) {
+    const cell = this;
+    const start = (event, view) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey) return false;
+      const token = event.target.closest?.(".tok-number");
+      if (!token || !view.contentDOM.contains(token)) return false;
+      // posAtDOM, not posAtCoords: that one is null until the editor has measured itself.
+      let target = scrubTarget(view.state.doc.toString(), view.posAtDOM(token, 0));
+      if (!target) return false;
+      event.preventDefault();
+      let { from, to } = target;
+      let x = event.clientX;
+      let moved = false;
+      let keys = { shift: event.shiftKey, alt: event.altKey };
+      const id = event.pointerId;
+      cell._scrubbing = true;
+      document.documentElement.classList.add("tangle-dragging");
+      const move = (event) => {
+        if (event.pointerId !== id || (!moved && Math.abs(event.clientX - x) < 3)) return;
+        moved = true;
+        event.preventDefault();
+        const now = { shift: event.shiftKey, alt: event.altKey };
+        // A new modifier takes over from where the number is, rather than jumping.
+        if (now.shift !== keys.shift || now.alt !== keys.alt) {
+          target = { ...target, value: Number(view.state.sliceDoc(from, to)) };
+          x = event.clientX;
+          keys = now;
+        }
+        const insert = scrubbed(target, Math.trunc((event.clientX - x) / 2), keys);
+        if (insert === view.state.sliceDoc(from, to)) return;
+        view.dispatch({ changes: { from, to, insert }, userEvent: "input.scrub" });
+        to = from + insert.length;
+      };
+      const end = (event) => {
+        if (event.pointerId !== id) return;
+        removeEventListener("pointermove", move);
+        removeEventListener("pointerup", end);
+        removeEventListener("pointercancel", end);
+        document.documentElement.classList.remove("tangle-dragging");
+        cell._scrubbing = false;
+        if (moved) return cell.runNow();
+        // A press without a drag puts the cursor there, as in the rest of the code.
+        const at = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? to;
+        view.dispatch({ selection: { anchor: at } });
+        view.focus();
+      };
+      addEventListener("pointermove", move);
+      addEventListener("pointerup", end);
+      addEventListener("pointercancel", end);
+      return true;
+    };
+    return EditorView.domEventHandlers({
+      pointerdown: start,
+      // While scrubbing, a press doesn't start a selection.
+      mousedown: () => cell._scrubbing,
+    });
+  }
+
   /** Without CodeMirror (offline, say), a plain text area does the job. */
   mountTextarea() {
     const area = (this._area = document.createElement("textarea"));
@@ -247,11 +310,22 @@ export class TCodeCell extends TangleElement {
     this._reset.hidden = text === this._initial;
     this.syncBar();
     clearTimeout(this._typing);
+    // A scrub runs as it goes, without waiting: see run().
+    if (this._scrubbing) return void (this._code.value = text);
     const wait = Number(this.getAttribute("debounce") ?? 400);
     this._typing = setTimeout(() => (this._code.value = text), Number.isFinite(wait) ? Math.max(0, wait) : 400);
   }
 
+  /** Runs the code as it is now, without waiting for the pause after typing. */
+  runNow() {
+    clearTimeout(this._typing);
+    this._code.value = this.text();
+  }
+
   run(code, inputs) {
+    // While scrubbing, a run in progress finishes, and then the newest code runs. Stopping it
+    // instead would mean slow code never finishes until the drag does.
+    if (this._scrubbing && this._token) return void (this._queued = { code, inputs });
     this.stop();
     const lang = this.getAttribute("lang") ?? "js";
     this._runner ??= createRunner(lang);
@@ -277,6 +351,7 @@ export class TCodeCell extends TangleElement {
 
   stop() {
     this._token = null;
+    this._queued = null;
     this.setPending(false);
   }
 
@@ -307,6 +382,8 @@ export class TCodeCell extends TangleElement {
     this.syncBar();
     const name = this.getAttribute("error");
     if (name) this.scope.set(name, error ? result.textContent : null);
+    const next = this._queued;
+    if (next) this.run(next.code, next.inputs);
   }
 
   /** The bar under the editor only takes up room when it has something in it. */

@@ -9,6 +9,7 @@ mentions changes, and its result goes into a variable.
   <t-tag tag='t-codecell name="fall"'>
     <t-choice name="output" options="true, false">true</t-choice>
     <t-choice name="copy" options="true, false">true</t-choice>
+    <t-choice name="scrub" options="true, false">true</t-choice>
     <t-num name="timeout" min="100" max="5000" step="100">2000</t-num>
     <t-num name="debounce" min="0" max="2000" step="100">400</t-num>
     Math.sqrt(2 * height / 9.81)
@@ -22,6 +23,7 @@ mentions changes, and its result goes into a variable.
 | `name` | | The variable that holds the result. |
 | `output` | off | Shows the result under the editor. Without a `name` it always shows, since it has nowhere else to go. Logged lines and errors show either way. |
 | `copy` | off | Adds a **Copy** button that puts the code, as edited, on the clipboard. |
+| `scrub` | off | Lets the reader drag a number in the code sideways to change it, and the cell runs as it changes. Only for `lang="js"`. |
 | `lang` | `js` | The language. JavaScript is built in; [`registerEngine`](#engines) adds others. |
 | `timeout` | `2000` | Milliseconds a run may take before it's stopped. |
 | `debounce` | `400` | Milliseconds to wait after the last keystroke before running. |
@@ -37,7 +39,7 @@ The result can be anything that fits in a variable, such as a whole trajectory t
     <t-num name="speed" min="10" max="60">45</t-num> m/s. With air drag it lands
     <t-out expr="path?.at(-1).x" format="%d"></t-out> m away; in a vacuum it would go
     <t-out expr="speed ** 2 * Math.sin(2 * angle * Math.PI / 180) / 9.81" format="%d"></t-out> m.</p>
-  <t-codecell name="path">
+  <t-codecell name="path" scrub>
     <script type="text/plain">
     // Drag force: ½ ρ C_d A v², for a 145 g ball 7.3 cm across.
     const rho = 1.2, cd = 0.3, area = Math.PI * 0.0365 ** 2, mass = 0.145;
@@ -77,8 +79,9 @@ The result can be anything that fits in a variable, such as a whole trajectory t
   </t-obsplot>
 </t-scope>
 
-The cell mentions `angle` and `speed`, so dragging either one runs it again. Change the drag
-coefficient `cd` to `0` and the solid line lands on the dashed one, the path in a vacuum.
+The cell mentions `angle` and `speed`, so dragging either one runs it again. With `scrub`, the
+numbers in the code are dotted and can be dragged too: take the drag coefficient `cd` down to
+`0` and the solid line lands on the dashed one, the path in a vacuum.
 
 ## Writing the code
 
@@ -114,6 +117,7 @@ run keeps the last good value.
 |---|---|
 | Typing | Runs the code after a pause. |
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> | Runs now, even if nothing changed. |
+| Dragging a number | With `scrub`, changes it and runs as it changes. The step follows its decimals: `0.004` moves by 0.001 and `500` by 1. <kbd>Shift</kbd> takes steps 10 times as big, <kbd>Alt</kbd> adds a decimal. If a run is still going, it finishes first, and then the newest value runs. A press without a drag puts the cursor there. |
 | Reset | Puts the starting code back. It only shows up after an edit. |
 | Copy | Puts the code on the clipboard. Only with `copy`. |
 

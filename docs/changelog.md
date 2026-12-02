@@ -13,6 +13,14 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
   `toggle`, the variable is `true` or `false` and a press flips it. A ring fades out for a second
   after each press. `hover="h"` makes `h` true while the pointer or the keyboard is on the button,
   and a `t-hover` event fires, so a page can preview what a press would do with `scope.preview`.
+- [`<t-story>`](t-story.md): a story told in steps. Each `<t-step>` is a box in a chain, and
+  the active step's text sits beside it, with ‹ › and the step's title on a bar above. The reader
+  clicks through it; the page never scrolls by itself. The text panel is as tall as the longest
+  step, so nothing below it moves. `name="step"` puts the step in a variable, so a chart or a
+  simulation can change with the story, and the class `is-stepping` lets CSS animate what a new
+  step draws. The docs page tells a skydive, adding air, a parachute and wind one step at a time.
+- [How it works inside](internals.md) explains the layers, and what happens when you drag, as
+  stories you click through.
 - The [matrix gallery page](gallery-matrix.md) previews a preset while you hover it, and the
   gallery's buttons are `<t-btn>`s.
 - [Using it on a blog](blogging.md#dialog) has a section on vangle inside a `<dialog>`, with a

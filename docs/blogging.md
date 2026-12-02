@@ -98,6 +98,58 @@ All elements on a page share variables unless you scope them. If your index page
 wrap each one in a [`<t-scope>`](t-scope.md) in the template, so two posts
 that both use `x` don't interfere with each other.
 
+## In a dialog {#dialog}
+
+vangle has no modal element, because HTML has one. (For a note that doesn't block the page, use
+[`<t-popover>`](t-popover.md).) Put elements in a `<dialog>` and open it with
+an invoker button (`commandfor` names the dialog, `command="show-modal"` opens it). It needs no
+script. The elements in it share variables with the rest of the page as usual. The click-to-type box and
+the [`<t-select>`](t-select.md) menu open inside the dialog, and <kbd>Esc</kbd> closes them before it
+closes the dialog.
+
+A dialog sizes itself to its content and centers on it, so give it a fixed width. Otherwise it grows
+and shifts sideways whenever a value in it gets longer.
+
+<t-scope class="example" data-show-source="open">
+  <p><button commandfor="drop-settings" command="show-modal">Change the drop</button></p>
+  <p class="readout">From <t-out expr="h">10</t-out> m at <t-out expr="g" format="%.2f">3.72</t-out> m/s²,
+    a ball falls for <t-out expr="Math.sqrt(2 * h / g)" format="%.1f">2.3</t-out> s.</p>
+  <dialog id="drop-settings" class="settings" closedby="any" aria-labelledby="drop-title">
+    <header><span id="drop-title">The drop</span>
+      <button commandfor="drop-settings" command="close" aria-label="Close">×</button></header>
+    <p>Height <t-num name="h" min="1" max="1000">10</t-num> m</p>
+    <p>On <t-select name="g" options="Mercury:3.70, Venus:8.87, Earth:9.81, the Moon:1.62, Mars:3.72,
+        Jupiter:24.79, Io:1.80, Europa:1.31, Titan:1.35, Pluto:0.62">Mars</t-select></p>
+  </dialog>
+</t-scope>
+
+<style data-show-source>
+  /* One line each, so values of any length don't wrap or move what's below. */
+  .readout, dialog.settings p {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+  /* A fixed width, so the dialog doesn't resize and re-center as the values change. */
+  dialog.settings {
+    box-sizing: border-box; width: min(20rem, calc(100vw - 32px)); padding: 0 0 16px;
+    border: 1px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 10px;
+    background: var(--tangle-surface); color: inherit; box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
+  }
+  dialog.settings::backdrop { background: rgb(0 0 0 / 0.2); }
+  dialog.settings header {
+    display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 14px;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+    font: 600 13px ui-sans-serif, system-ui, sans-serif;
+  }
+  dialog.settings header span { opacity: 0.75; }
+  dialog.settings header button {
+    width: 26px; height: 26px; margin: 0; padding: 0; border: 0; border-radius: 6px;
+    background: none; color: inherit; font-size: 18px; line-height: 1; opacity: 0.6; cursor: pointer;
+  }
+  dialog.settings header button:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+  dialog.settings p { margin: 12px 18px 0; }
+</style>
+
 ## Feeds and readers without JavaScript
 
 RSS readers and reading modes don't run scripts. What they show:

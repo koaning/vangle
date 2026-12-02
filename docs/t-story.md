@@ -55,12 +55,12 @@ can change with the story.
       {
         height: 260,
         marginLeft: 48,
-        x: { domain: [0, 1.05 * Math.max(now.top, before?.top ?? 0)], label: "speed (m/s)", grid: true },
+        x: { domain: [0, 1.05 * Math.max(now.time, before?.time ?? 0)], label: "time (s)", grid: true },
         y: { domain: [0, h0], label: "altitude (m)" },
         marks: [
           step >= 3 ? Plot.ruleY([pull], { strokeOpacity: 0.3, strokeDasharray: "2 3" }) : null,
-          before ? Plot.line(before.rows, { x: "speed", y: "h", stroke: "currentColor", strokeOpacity: 0.45, strokeDasharray: "3 3" }) : null,
-          Plot.line(now.rows, { x: "speed", y: "h", stroke: "var(--tangle-accent)", strokeWidth: 2, className: "jump-new" }),
+          before ? Plot.line(before.rows, { x: "t", y: "h", stroke: "currentColor", strokeOpacity: 0.45, strokeDasharray: "3 3" }) : null,
+          Plot.line(now.rows, { x: "t", y: "h", stroke: "var(--tangle-accent)", strokeWidth: 2, className: "jump-new" }),
         ],
       }
       </script>
@@ -70,13 +70,12 @@ can change with the story.
       {
         height: 260,
         marginLeft: 48,
-        x: { domain: [-50, Math.max(500, 1.05 * now.drift)], label: "downwind (m)", grid: true },
+        x: { domain: [0, 1.05 * Math.max(now.top, before?.top ?? 0)], label: "speed (m/s)", grid: true },
         y: { domain: [0, h0], label: "altitude (m)" },
         marks: [
           step >= 3 ? Plot.ruleY([pull], { strokeOpacity: 0.3, strokeDasharray: "2 3" }) : null,
-          before ? Plot.line(before.rows, { x: "x", y: "h", stroke: "currentColor", strokeOpacity: 0.45, strokeDasharray: "3 3" }) : null,
-          Plot.line(now.rows, { x: "x", y: "h", stroke: "var(--tangle-accent)", strokeWidth: 2, className: "jump-new" }),
-          step >= 4 ? Plot.text([`wind ${wind} m/s →`], { frameAnchor: "top-right", dx: -4, dy: 4 }) : null,
+          before ? Plot.line(before.rows, { x: "speed", y: "h", stroke: "currentColor", strokeOpacity: 0.45, strokeDasharray: "3 3" }) : null,
+          Plot.line(now.rows, { x: "speed", y: "h", stroke: "var(--tangle-accent)", strokeWidth: 2, className: "jump-new" }),
         ],
       }
       </script>
@@ -162,8 +161,9 @@ can change with the story.
 </script>
 
 `name="step"` puts the step the reader is on in a page variable called `step`, counting from
-1. The simulation reads it to decide how much physics to include, and both charts draw this
-step's fall next to the one before it. Setting `step` from code moves the story too.
+1. The simulation reads it to decide how much physics to include, and both charts, altitude
+over time and speed by altitude, draw this step's fall next to the one before it. Setting
+`step` from code moves the story too.
 
 ## Writing one
 

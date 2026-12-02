@@ -96,39 +96,15 @@ can change with the story.
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: 0 1.5rem;
   }
-  /* Right after a step change, this step's path draws itself from the top down. */
-  .jump.is-stepping .jump-now path {
-    stroke-dasharray: 5000;
-    animation: jump-draw 900ms ease-out;
+  /* Right after a step change, the dashed path shows up behind the blue one as it moves. */
+  .jump.is-stepping .jump-before path {
+    animation: jump-wake 500ms 350ms ease-in both;
   }
-  /* One step on, the blue path stays where it was and turns into the dashed one. */
-  .jump.is-stepping-forward .jump-before path {
-    animation: jump-to-before 700ms ease-in-out;
-  }
-  /* One step back, it's the other way round: the dashed path turns blue, and the
-     step before that fades in. */
-  .jump.is-stepping-back .jump-now path {
-    animation: jump-to-now 700ms ease-in-out;
-  }
-  .jump.is-stepping-back .jump-before path {
-    animation: jump-fade-in 700ms ease-in;
-  }
-  @keyframes jump-draw {
-    from { stroke-dashoffset: 5000; }
-    to { stroke-dashoffset: 0; }
-  }
-  @keyframes jump-to-before {
-    from { stroke: var(--tangle-accent); stroke-opacity: 1; stroke-width: 2; stroke-dasharray: 3 0; }
-  }
-  @keyframes jump-to-now {
-    from { stroke: currentColor; stroke-opacity: 0.45; stroke-width: 1.5; stroke-dasharray: 3 3; }
-    to { stroke-dasharray: 3 0; }
-  }
-  @keyframes jump-fade-in {
+  @keyframes jump-wake {
     from { stroke-opacity: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .jump .jump-now path, .jump .jump-before path { animation: none !important; }
+    .jump.is-stepping .jump-before path { animation: none; }
   }
 </style>
 
@@ -180,6 +156,43 @@ can change with the story.
       freefallDrift: freefallDrift ?? x,
     };
   });
+
+  // When the story moves, each chart's blue path moves from the shape it had to the
+  // new step's shape. The story fires "step" before the charts redraw, so the old
+  // path is still there to measure.
+  const example = document.querySelector(".jump");
+  const points = (path, n = 160) => {
+    const length = path.getTotalLength();
+    return Array.from({ length: n + 1 }, (_, i) => path.getPointAtLength((length * i) / n));
+  };
+  const move = (path, from, to, ms = 700) => {
+    const d = path.getAttribute("d");
+    const start = performance.now();
+    const frame = (now) => {
+      if (!path.isConnected || path.getAttribute("d") !== shape) return; // redrawn: let it be
+      const u = Math.min(1, (now - start) / ms);
+      const e = u < 0.5 ? 4 * u ** 3 : 1 - (2 - 2 * u) ** 3 / 2; // ease in and out
+      if (u === 1) return path.setAttribute("d", d);
+      shape = "M" + from.map((p, i) => `${p.x + (to[i].x - p.x) * e},${p.y + (to[i].y - p.y) * e}`).join("L");
+      path.setAttribute("d", shape);
+      requestAnimationFrame(frame);
+    };
+    let shape = d;
+    frame(start);
+  };
+  example.querySelector("t-story").addEventListener("step", () => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const chart of example.querySelectorAll("t-obsplot")) {
+      const old = chart.querySelector(".jump-now path");
+      if (!old) continue;
+      const from = points(old);
+      // The chart redraws in a microtask, so by the next frame the new path is there.
+      requestAnimationFrame(() => {
+        const path = chart.querySelector(".jump-now path");
+        if (path && path !== old) move(path, from, points(path));
+      });
+    }
+  });
 </script>
 
 `name="step"` puts the step the reader is on in a page variable called `step`, counting from
@@ -211,29 +224,22 @@ The live elements in a story belong to the page, or to the nearest `<t-scope>`, 
 other, and they keep working while their step is hidden. The air from the second step still
 slows the fall in the fourth.
 
-Right after the step changes, the story's `<t-scope>` (or, outside one, the page) has the
-class `is-stepping` for a second. Use it to animate what a new step draws, and not every redraw
-while the reader drags. A move of exactly one step also adds `is-stepping-forward` or
-`is-stepping-back`. Above, the new path draws itself from the top down, and going forward the
-blue path turns into the dashed one, which is what it now is. Going back, the dashed one turns
-blue:
+Each change fires a `step` event on the `<t-story>`, before anything redraws. The script
+above uses it to measure each chart's blue path while it still has the old step's shape, and
+then to move the new path over from there.
+
+Right after the step changes, the story's `<t-scope>` (or, outside one, the page) also has the
+class `is-stepping` for a second, so CSS can animate what a new step draws, and not every
+redraw while the reader drags. A move of exactly one step also adds `is-stepping-forward` or
+`is-stepping-back`. Above, the dashed path of the step before fades in behind the moving one:
 
 ```css
-/* className: "jump-now" and "jump-before" on the two Plot.lines */
-.jump.is-stepping .jump-now path {
-  stroke-dasharray: 5000;
-  animation: jump-draw 900ms ease-out;
+/* className: "jump-before" on the dashed Plot.line */
+.jump.is-stepping .jump-before path {
+  animation: jump-wake 500ms 350ms ease-in both;
 }
-.jump.is-stepping-forward .jump-before path {
-  animation: jump-to-before 700ms ease-in-out;
-}
-@keyframes jump-draw {
-  from { stroke-dashoffset: 5000; }
-  to { stroke-dashoffset: 0; }
-}
-@keyframes jump-to-before {
-  /* from how the blue line looks, to how the dashed one does */
-  from { stroke: var(--tangle-accent); stroke-opacity: 1; stroke-width: 2; stroke-dasharray: 3 0; }
+@keyframes jump-wake {
+  from { stroke-opacity: 0; }
 }
 ```
 
@@ -303,7 +309,8 @@ as the reader steps through, and nothing below the story jumps.
 ## From JavaScript {#javascript}
 
 `el.step` is the active step, counting from 1. Setting it shows that step. Each change fires
-a `step` event, with the new step in `event.detail.step`.
+a `step` event, with the new step in `event.detail.step`. It fires before the elements that
+read the step's variable redraw, so a script can still measure how they looked.
 
 ## Styling {#styling}
 

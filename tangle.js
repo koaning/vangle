@@ -692,6 +692,19 @@ const keyOf = (scope, name) => `${scope.id}:${name}`;
 let drag = null;
 let editor = null;
 
+/**
+ * The element the event happened on that matches `selector`. It searches the
+ * composed path rather than event.target.closest(), because a document-level
+ * listener sees an event from inside a shadow root (a notebook widget's, say)
+ * as coming from the shadow host.
+ */
+function closestInPath(event, selector) {
+  for (const node of event.composedPath?.() ?? []) {
+    if (node.nodeType === 1 && node.matches(selector)) return node;
+  }
+  return event.target.closest?.(selector) ?? null;
+}
+
 function paramOf(el) {
   return { scope: scopeOf(el), name: el.dataset.tangleParam };
 }
@@ -723,7 +736,7 @@ function decorate(el, scope, name) {
 }
 
 function onPointerDown(event) {
-  const el = event.target.closest?.(PARAM);
+  const el = closestInPath(event, PARAM);
   if (!el || (event.pointerType === "mouse" && event.button !== 0)) return;
   event.preventDefault();
   closeEditor(true);
@@ -777,12 +790,12 @@ function onPointerUp(event) {
 function onPointerOver(event) {
   if (drag) return;
   // A <t-debug> row names its variable's key itself: it isn't in that variable's scope.
-  const el = event.target.closest?.(`${PARAM}, [data-tangle-hover]`);
+  const el = closestInPath(event, `${PARAM}, [data-tangle-hover]`);
   hover.value = !el ? null : (el.dataset.tangleHover ?? keyOf(scopeOf(el), el.dataset.tangleParam));
 }
 
 function onKeyDown(event) {
-  const el = event.target.closest?.(PARAM);
+  const el = closestInPath(event, PARAM);
   if (!el || event.altKey || event.metaKey || event.ctrlKey) return;
   const { scope, name } = paramOf(el);
   const meta = scope.slot(name).meta.peek();
@@ -1054,7 +1067,7 @@ function listen() {
   });
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("dragstart", (event) => {
-    if (event.target.closest?.(PARAM)) event.preventDefault();
+    if (closestInPath(event, PARAM)) event.preventDefault();
   });
 }
 

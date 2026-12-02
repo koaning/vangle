@@ -1,0 +1,19 @@
+[project]
+name = "vangle"
+version = "0.1.0"
+description = "Explorable explanations from vangle Markdown, as a notebook widget"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["anywidget>=0.9"]
+
+[dependency-groups]
+dev = ["pytest", "marimo", "numpy", "altair"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vangle"]
+# Built by `make build`, so gitignored; ship them anyway.
+artifacts = ["src/vangle/static/*"]

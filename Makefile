@@ -3,10 +3,11 @@
 # Rebuild everything and run the tests.
 all: build test
 
-# Bundle src/ into tangle.js and tangle.css, then rebuild the docs. Both bundles
+# Bundle src/ into tangle.js and tangle.css (and the notebook widget's files), then rebuild the docs. Both bundles
 # are committed, since they are what pages load; `make test` fails if they're stale.
 build:
 	node site/bundle.js
+	node site/widget.js
 	$(MAKE) docs
 
 # Generate docs/*.html from docs/*.md, and index.html from index.md. The HTML is gitignored.

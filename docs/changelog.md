@@ -6,6 +6,8 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-02
+
 The first release. To pin a page to it, add `@v` and this version after `vangle` in the jsDelivr
 URL. Without a version, the URL loads the newest release.
 

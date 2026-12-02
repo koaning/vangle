@@ -161,7 +161,6 @@ export function openEditor(el, { text = false } = {}) {
   if (text) input.value = value == null ? "" : String(value);
   else input.value = typeof value === "number" ? formatValue(value, null, meta.step) : "";
   if (meta.color) input.style.setProperty("--tangle-color", meta.color);
-  document.body.append(input);
   placeBelow(input, el);
   editor = { input, scope, name, meta, text, where: occurrence(el) };
   active.value = keyOf(scope, name);
@@ -221,14 +220,23 @@ function closeEditor(commit, { strict = false } = {}) {
   }
 }
 
-/** Centers a popup (already on the page) just under `el`, keeping it inside the window. */
+/**
+ * Adds a popup to the page and centers it just under `el`, keeping it inside the window.
+ * Inside an open <dialog> the popup goes in the dialog, since a modal one makes the rest of
+ * the page inert. There it's fixed to the viewport, so the dialog's overflow doesn't clip it.
+ */
 function placeBelow(popup, el) {
+  const dialog = el.closest("dialog[open]");
+  (dialog ?? document.body).append(popup);
+  if (dialog) popup.style.position = "fixed";
+  const dx = dialog ? 0 : window.scrollX;
+  const dy = dialog ? 0 : window.scrollY;
   const rect = el.getBoundingClientRect();
   const half = popup.offsetWidth / 2;
   const right = document.documentElement.clientWidth - half - 8;
   const center = Math.max(half + 8, Math.min(rect.left + rect.width / 2, right));
-  popup.style.left = `${center + window.scrollX}px`;
-  popup.style.top = `${rect.bottom + window.scrollY + 6}px`;
+  popup.style.left = `${center + dx}px`;
+  popup.style.top = `${rect.bottom + dy + 6}px`;
 }
 
 // A <t-select> opens a menu: a search field over its options. Typing filters
@@ -256,11 +264,10 @@ export function openMenu(el, options, query = "") {
   list.setAttribute("aria-label", meta.label ?? name);
   input.setAttribute("aria-controls", list.id);
   box.append(input, list);
-  document.body.append(box);
   menu = { el, box, input, list, options, scope, name, original: scope.peek(name), shown: [], index: -1 };
   el.setAttribute("aria-expanded", "true");
-  renderMenu();
   placeBelow(box, el);
+  renderMenu();
   input.addEventListener("input", () => renderMenu());
   input.addEventListener("keydown", (event) => {
     if (event.key === "ArrowDown") highlight(menu.index + 1);

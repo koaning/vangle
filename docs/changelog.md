@@ -15,6 +15,14 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
   and a `t-hover` event fires, so a page can preview what a press would do with `scope.preview`.
 - The [matrix gallery page](gallery-matrix.md) previews a preset while you hover it, and the
   gallery's buttons are `<t-btn>`s.
+- [Using it on a blog](blogging.md#dialog) has a section on vangle inside a `<dialog>`, with a
+  live example.
+
+### Fixed
+
+- Inside a native `<dialog>`, the click-to-type field of a `<t-num>` and the menu of a
+  `<t-select>` open in the dialog. Before, in a modal dialog, they opened behind its backdrop and
+  couldn't be used.
 
 ## 0.2.0 - 2026-12-02
 

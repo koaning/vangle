@@ -1,4 +1,4 @@
-// tangle.js: reactive documents for static HTML, after Bret Victor's Tangle.
+// tangle.js 0.2.0: reactive documents for static HTML, after Bret Victor's Tangle.
 //
 // Drop-in usage:
 //   <link rel="stylesheet" href="tangle.css">
@@ -835,6 +835,7 @@ function openEditor(el, { text = false } = {}) {
   else input.value = typeof value === "number" ? formatValue(value, null, meta.step) : "";
   if (meta.color) input.style.setProperty("--tangle-color", meta.color);
   document.body.append(input);
+  raiseOver(input, el);
   placeBelow(input, el);
   editor = { input, scope, name, meta, text, where: occurrence(el) };
   active.value = keyOf(scope, name);
@@ -894,6 +895,16 @@ function closeEditor(commit, { strict = false } = {}) {
   }
 }
 
+/**
+ * An open <t-popover> is in the top layer, above everything else on the page. A
+ * popup that opens from inside one goes in the top layer too, so it shows above it.
+ */
+function raiseOver(popup, el) {
+  if (!el.closest("t-popover") || typeof popup.showPopover !== "function") return;
+  popup.popover = "manual";
+  popup.showPopover();
+}
+
 /** Centers a popup (already on the page) just under `el`, keeping it inside the window. */
 function placeBelow(popup, el) {
   const rect = el.getBoundingClientRect();
@@ -930,6 +941,7 @@ function openMenu(el, options, query = "") {
   input.setAttribute("aria-controls", list.id);
   box.append(input, list);
   document.body.append(box);
+  raiseOver(box, el);
   menu = { el, box, input, list, options, scope, name, original: scope.peek(name), shown: [], index: -1 };
   el.setAttribute("aria-expanded", "true");
   renderMenu();
@@ -2352,6 +2364,412 @@ class TPanel extends Base {
     const [v, h] = corner.split("-");
     const at = (side) => (side === v || side === h ? `${PANEL_INSET}px` : "");
     Object.assign(this.style, { top: at("top"), bottom: at("bottom"), left: at("left"), right: at("right") });
+  }
+}
+
+// A popover attached to a trigger: hover or focus the trigger to peek at it,
+// click to pin it open. A peeking popover stays open while the pointer is on
+// the trigger or on the popover, with a short grace period for the gap
+// between them, so the reader can move into it to select text or follow a link.
+// A pinned one stays open while the reader works elsewhere on the page (drags a
+// number, say) and closes on Esc, on its × or on another click of the trigger.
+// Pressing anywhere inside a peeking popover pins it, so dragging a <t-num> in
+// it doesn't close it halfway. On a touch screen there's no hover: a tap pins.
+//
+// The popover lives in the top layer (the Popover API, popover="manual"), so
+// it never moves the page, and it stays where it is in the DOM, so live
+// elements inside it keep their scope.
+
+const PEEK_DELAY = 100; // ms on the trigger before a peek opens
+const GRACE = 250; // ms to get from the trigger to the popover, or back
+const GAP = 6; // px between the trigger and the popover
+const MARGIN = 8; // px the popover keeps from the window's edges
+
+const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
+
+/**
+ * Where a popover of `size` goes next to `anchor` (a DOMRect-like box) in a
+ * `view` of { width, height }: on `side`, or the opposite side if it fits
+ * better there, centered on the anchor and kept inside the view across.
+ * Returns viewport coordinates { left, top, side }.
+ */
+function placePanel(anchor, size, view, side = "bottom", { gap = GAP, margin = MARGIN } = {}) {
+  if (!(side in OPPOSITE)) side = "bottom";
+  const room = {
+    top: anchor.top - gap - margin,
+    bottom: view.height - anchor.bottom - gap - margin,
+    left: anchor.left - gap - margin,
+    right: view.width - anchor.right - gap - margin,
+  };
+  const vertical = (s) => s === "top" || s === "bottom";
+  const need = vertical(side) ? size.height : size.width;
+  if (room[side] < need && room[OPPOSITE[side]] > room[side]) side = OPPOSITE[side];
+  const across = (start, length, total) => Math.max(margin, Math.min(start, total - length - margin));
+  if (vertical(side)) {
+    const left = across(anchor.left + (anchor.right - anchor.left) / 2 - size.width / 2, size.width, view.width);
+    const top = side === "bottom" ? anchor.bottom + gap : anchor.top - gap - size.height;
+    return { left, top, side };
+  }
+  const top = across(anchor.top + (anchor.bottom - anchor.top) / 2 - size.height / 2, size.height, view.height);
+  const left = side === "right" ? anchor.right + gap : anchor.left - gap - size.width;
+  return { left, top, side };
+}
+
+/** Whether `node` is `container` or inside it, looking through slots and shadow roots. */
+function within(container, node) {
+  for (; node; node = node.assignedSlot ?? node.parentNode ?? node.host) {
+    if (node === container) return true;
+  }
+  return false;
+}
+
+/** The focused element, inside shadow roots too. */
+function focused() {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+// The open popovers, newest last: Esc closes the newest.
+const openPopovers = [];
+let escListening = false;
+
+function onEscape(event) {
+  if (event.key !== "Escape" || event.defaultPrevented || !openPopovers.length) return;
+  event.preventDefault();
+  openPopovers.at(-1).close({ refocus: true });
+}
+
+/**
+ * Wires `panel` up as the popover of `trigger`. `close` is an optional button
+ * inside the panel that closes it. `onState(state)` hears "closed", "peek" or
+ * "pinned". Returns { open(pinned), close(), state, destroy() }.
+ */
+function attachPopover(trigger, panel, { side = "bottom", close: closeButton = null, onState = () => {} } = {}) {
+  const native = typeof panel.showPopover === "function";
+  if (native) panel.popover = "manual";
+  else panel.hidden = true;
+
+  let state = "closed";
+  let openTimer = 0;
+  let closeTimer = 0;
+  let frame = 0;
+  const cancel = () => {
+    clearTimeout(openTimer);
+    clearTimeout(closeTimer);
+  };
+
+  const place = () => {
+    frame = 0;
+    if (state === "closed") return;
+    const view = { width: document.documentElement.clientWidth, height: window.innerHeight };
+    const size = { width: panel.offsetWidth, height: panel.offsetHeight };
+    const at = placePanel(trigger.getBoundingClientRect(), size, view, side);
+    panel.style.left = `${at.left}px`;
+    panel.style.top = `${at.top}px`;
+    panel.dataset.side = at.side;
+  };
+  const replace = () => (frame ||= requestAnimationFrame(place));
+  // Live content can change the popover's size, so it's placed again when it does.
+  const resized = typeof ResizeObserver === "function" ? new ResizeObserver(replace) : null;
+
+  function setState(next) {
+    if (next === state) return;
+    const was = state;
+    state = next;
+    panel.classList.toggle("is-pinned", next === "pinned");
+    trigger.setAttribute("aria-expanded", String(next !== "closed"));
+    if (was === "closed") {
+      if (native) panel.showPopover();
+      else panel.hidden = false;
+      openPopovers.push(api);
+      if (!escListening) {
+        document.addEventListener("keydown", onEscape);
+        escListening = true;
+      }
+      window.addEventListener("scroll", replace, { capture: true, passive: true });
+      window.addEventListener("resize", replace);
+      resized?.observe(panel);
+      place();
+    } else if (next === "closed") {
+      if (native) panel.hidePopover();
+      else panel.hidden = true;
+      openPopovers.splice(openPopovers.indexOf(api), 1);
+      window.removeEventListener("scroll", replace, { capture: true });
+      window.removeEventListener("resize", replace);
+      resized?.disconnect();
+    }
+    onState(next);
+  }
+
+  const peek = () => {
+    cancel();
+    if (state === "closed") setState("peek");
+  };
+  const leave = () => {
+    clearTimeout(openTimer);
+    if (state !== "peek") return;
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => state === "peek" && setState("closed"), GRACE);
+  };
+
+  const listeners = [
+    [trigger, "pointerenter", (event) => {
+      if (event.pointerType === "touch") return;
+      clearTimeout(closeTimer);
+      if (state === "closed") openTimer = setTimeout(peek, PEEK_DELAY);
+    }],
+    [trigger, "pointerleave", leave],
+    [panel, "pointerenter", () => clearTimeout(closeTimer)],
+    [panel, "pointerleave", leave],
+    [panel, "pointerdown", () => state === "peek" && setState("pinned")],
+    [trigger, "click", (event) => {
+      cancel();
+      if (state === "pinned") setState("closed");
+      else setState("pinned");
+      event.preventDefault();
+    }],
+    [trigger, "keydown", (event) => {
+      // A <button> clicks itself on Enter and Space; anything else is told to.
+      if ((event.key === "Enter" || event.key === " ") && trigger.localName !== "button") {
+        event.preventDefault();
+        trigger.click();
+      }
+    }],
+    // Keyboard focus peeks, like hover does. A mouse click focuses too, but then the click pins.
+    [trigger, "focus", () => trigger.matches(":focus-visible") && peek()],
+    [trigger, "blur", (event) => {
+      if (state === "peek" && !within(panel, event.relatedTarget)) setState("closed");
+    }],
+    // Tabbing on out of a peeking popover closes it too.
+    [panel, "focusout", (event) => {
+      const to = event.relatedTarget;
+      if (state === "peek" && to && !within(panel, to) && !within(trigger, to)) setState("closed");
+    }],
+  ];
+  if (closeButton) {
+    listeners.push([closeButton, "click", () => api.close({ refocus: true })]);
+  }
+  for (const [el, type, fn] of listeners) el.addEventListener(type, fn);
+
+  const api = {
+    get state() {
+      return state;
+    },
+    open(pinned = false) {
+      cancel();
+      setState(pinned ? "pinned" : "peek");
+    },
+    close({ refocus = false } = {}) {
+      cancel();
+      const inside = within(panel, focused()) || within(trigger, focused());
+      setState("closed");
+      if (refocus && inside) trigger.focus({ preventScroll: true });
+    },
+    destroy() {
+      api.close();
+      cancelAnimationFrame(frame);
+      for (const [el, type, fn] of listeners) el.removeEventListener(type, fn);
+      trigger.removeAttribute("aria-expanded");
+    },
+  };
+  return api;
+}
+
+const POPOVER_CSS = `
+  :host { display: inline; }
+  :host([for]) { display: contents; }
+  .label {
+    text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+    border-radius: 3px;
+    outline: none;
+  }
+  .label:hover, .label[aria-expanded="true"] { text-decoration-color: var(--tangle-accent); }
+  .label:focus-visible { outline: 2px solid var(--tangle-accent); outline-offset: 1px; }
+  /* In a corner of its box, the trigger is an icon: not underlined, faint, and in
+     the accent color when it's live. */
+  :host([corner]) { position: absolute; line-height: 1; }
+  :host([corner="top-right"]) { top: 8px; right: 10px; }
+  :host([corner="top-left"]) { top: 8px; left: 10px; }
+  :host([corner="bottom-right"]) { bottom: 8px; right: 10px; }
+  :host([corner="bottom-left"]) { bottom: 8px; left: 10px; }
+  :host([corner]) .label { text-decoration: none; opacity: 0.6; }
+  :host([corner]) .label:hover, :host([corner]) .label[aria-expanded="true"], :host([corner]) .label:focus-visible {
+    opacity: 1;
+    color: var(--tangle-accent);
+  }
+  /* A custom icon: <svg slot="label">. Without its own size, it's as big as the text. */
+  ::slotted(svg) { vertical-align: -0.125em; }
+  ::slotted(svg:not([width])) { width: 1em; height: 1em; }
+  [part="panel"] {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(26rem, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+    padding: 10px 30px 10px 14px;
+    border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+    border-radius: 8px;
+    background: var(--tangle-surface);
+    color: inherit;
+    box-shadow: 0 6px 22px rgb(0 0 0 / 0.14);
+    font-size: 0.92em;
+    font-weight: normal;
+    font-style: normal;
+    line-height: 1.45;
+    text-align: start;
+    text-indent: 0;
+    white-space: normal;
+    letter-spacing: normal;
+  }
+  [part="panel"].is-pinned {
+    border-color: color-mix(in srgb, var(--tangle-accent) 55%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tangle-accent) 14%, transparent), 0 6px 22px rgb(0 0 0 / 0.14);
+  }
+  [part="panel"]:not([popover]) { z-index: 2000; } /* no Popover API */
+  [part="panel"][hidden] { display: none; }
+  [part="close"] {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: inherit;
+    font: 16px/1 ui-sans-serif, system-ui, sans-serif;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .is-pinned [part="close"] { opacity: 0.55; pointer-events: auto; }
+  [part="close"]:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+  [part="close"]:focus-visible { opacity: 1; outline: 2px solid var(--tangle-accent); }
+  [part="body"] ::slotted(:first-child) { margin-top: 0; }
+  [part="body"] ::slotted(:last-child) { margin-bottom: 0; }
+`;
+
+const POPOVER_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
+
+/**
+ * Which trigger a <t-popover> gets: the element `for` names, else a child with
+ * slot="label" (`slotted` says there is one), else the `label` text. `corner` puts
+ * the trigger in that corner of the parent, as an icon: an ⓘ unless there's a label.
+ * In the text, without any label, it's `missing` and falls back to an ⓘ too. A
+ * corner it doesn't know is `badCorner`, and means no corner.
+ */
+function popoverTrigger({ for: target, label, slotted = false, corner = null } = {}) {
+  if (target) return { kind: "for", id: target };
+  const at = POPOVER_CORNERS.includes(corner) ? corner : null;
+  const how = { kind: "label", text: slotted ? "" : label || "ⓘ", slotted, corner: at };
+  if (corner && !at) how.badCorner = true;
+  if (!slotted && !label && !at) how.missing = true;
+  return how;
+}
+
+let popoverCount = 0;
+
+// <t-popover label="serial fraction">A note, with live <t-out expr="x"></t-out> values.</t-popover>
+// Shows its label where it sits, underlined, and its contents in a popover: hover
+// or focus the label to peek, click to pin it open. A child with slot="label", such
+// as a <t-out>, can be the label instead. `corner="top-right"` (or another corner)
+// puts an ⓘ, or the label, in that corner of the parent instead, as an icon.
+// `for="id"` makes any element on the page the trigger. `side` (bottom, top, left
+// or right) is where the popover goes. The children stay where they are in the DOM
+// (they're slotted into a shadow root), so they keep their scope.
+class TPopover extends Base {
+  connectedCallback() {
+    if (!this.shadowRoot) this.build();
+    const how = popoverTrigger({
+      for: this.getAttribute("for"),
+      label: this.getAttribute("label"),
+      slotted: [...this.children].some((el) => el.slot === "label"),
+      corner: this.getAttribute("corner"),
+    });
+    let trigger = this._own;
+    if (how.kind === "for") {
+      trigger = this.getRootNode().getElementById?.(how.id) ?? document.getElementById(how.id);
+      if (!trigger) {
+        console.error(`tangle: <t-popover for="${how.id}"> found no element with that id`, this);
+        trigger = this._own;
+        this.removeAttribute("for");
+      } else if (trigger.tabIndex < 0 && !trigger.hasAttribute("tabindex")) {
+        trigger.tabIndex = 0;
+      }
+    }
+    this._own.hidden = trigger !== this._own;
+    const named = this.getAttribute("aria-label");
+    if (trigger === this._own) {
+      if (how.missing) console.error('tangle: <t-popover> needs a label="…", a slot="label" child, a corner="…" or a for="…"', this);
+      if (how.badCorner) {
+        console.error(`tangle: <t-popover> corner must be one of ${POPOVER_CORNERS.join(", ")}`, this);
+        this.removeAttribute("corner");
+      }
+      this._own.className = "label";
+      this._text.textContent = how.text;
+      // Words and slotted content name the trigger themselves; a bare ⓘ doesn't.
+      const name = named ?? (how.text === "ⓘ" ? "More information" : null);
+      if (name) this._own.setAttribute("aria-label", name);
+      else this._own.removeAttribute("aria-label");
+      // The corner is the parent's, so the parent needs to be a positioned box.
+      const box = this.parentElement;
+      if (how.corner && box && getComputedStyle(box).position === "static") box.style.position = "relative";
+    }
+    trigger.setAttribute("aria-haspopup", "dialog");
+    this._panel.setAttribute("aria-label", named ?? (how.text && how.text !== "ⓘ" ? how.text : "More information"));
+    this.release();
+    if (trigger !== this._own) {
+      // The page's styles mark it: clickable, and underlined like a label when it's text.
+      trigger.classList.add("t-popover-for");
+      trigger.classList.toggle("is-inline", getComputedStyle(trigger).display.startsWith("inline"));
+      this._target = trigger;
+    }
+    this._ctl = attachPopover(trigger, this._panel, {
+      side: this.getAttribute("side") ?? (how.corner?.startsWith("bottom") ? "top" : "bottom"),
+      close: this._close,
+      onState: (state) => this.toggleAttribute("open", state !== "closed"),
+    });
+  }
+
+  disconnectedCallback() {
+    this.release();
+  }
+
+  /** Detaches from the trigger, if it's attached to one. */
+  release() {
+    this._ctl?.destroy();
+    this._ctl = null;
+    this._target?.classList.remove("t-popover-for", "is-inline");
+    this._target = null;
+  }
+
+  /** Opens the popover: pinned, or just peeking. */
+  open(pinned = true) {
+    this._ctl?.open(pinned);
+  }
+
+  close() {
+    this._ctl?.close();
+  }
+
+  build() {
+    const root = this.attachShadow({ mode: "open" });
+    const id = `t-popover-${++popoverCount}`;
+    root.innerHTML = `<style>${POPOVER_CSS}</style><span part="trigger" role="button" tabindex="0" aria-controls="${id}"><span></span><slot name="label"></slot></span><div part="panel" id="${id}" role="dialog"><button part="close" type="button" aria-label="Close">×</button><div part="body"><slot></slot></div></div>`;
+    this._own = root.querySelector('[part="trigger"]');
+    this._text = this._own.firstChild;
+    this._panel = root.querySelector('[part="panel"]');
+    this._close = root.querySelector('[part="close"]');
   }
 }
 
@@ -10435,6 +10853,7 @@ if (typeof window !== "undefined" && window.customElements) {
     "t-treemap": TTreemap,
     "t-nested-table": TNestedTable,
     "t-panel": TPanel,
+    "t-popover": TPopover,
     "t-paint": TPaint,
   };
   for (const [tag, cls] of Object.entries(elements)) {
@@ -10454,3 +10873,6 @@ if (typeof window !== "undefined" && window.customElements) {
     else document.addEventListener("DOMContentLoaded", addDebug);
   }
 }
+
+// The version of this file, from package.json.
+export const version = "0.2.0";

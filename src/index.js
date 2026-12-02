@@ -29,6 +29,7 @@ import { listen } from "./core/interaction.js";
 export { TangleElement } from "./core/element.js";
 import { TScope } from "./elements/t-scope.js";
 import { TPanel } from "./elements/t-panel.js";
+import { TPopover } from "./elements/t-popover.js";
 import { TPaint } from "./elements/t-paint.js";
 import { TSketch } from "./elements/t-sketch.js";
 import { TVar } from "./elements/t-var.js";
@@ -87,6 +88,7 @@ if (typeof window !== "undefined" && window.customElements) {
     "t-treemap": TTreemap,
     "t-nested-table": TNestedTable,
     "t-panel": TPanel,
+    "t-popover": TPopover,
     "t-paint": TPaint,
   };
   for (const [tag, cls] of Object.entries(elements)) {

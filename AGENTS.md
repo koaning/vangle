@@ -17,6 +17,22 @@ bundles are stale.
 Modules import each other with relative named imports only. Each top-level name is declared
 in exactly one module.
 
+## Versions and the changelog
+
+The version is written in one place: `package.json`. Don't write it anywhere else. The bundles
+and the docs get it from there when they're built, and the install links have no version, so they
+load the newest release.
+
+Every change that a user of vangle would notice adds a line to `docs/changelog.md`, under
+"Unreleased", in Added, Changed or Fixed. Write it for the people who use vangle, not for the
+people who work on it: what they can now do or what works differently, linking the element's
+page as `t-x.md`. Say so under Changed when a page that worked before needs a change to keep
+working.
+
+Only bump the version when the user asks for a release. Then bump it in `package.json`, get that
+onto `main`, and the user runs `make release`, which dates the notes, tags, pushes and makes the
+GitHub release. Nothing is published to npm.
+
 ## No layout jitter
 
 This matters a lot. Text that changes as the reader moves the pointer or drags must never change

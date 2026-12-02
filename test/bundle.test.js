@@ -10,7 +10,8 @@ test("tangle.js and tangle.css are built from the current src/", () => {
   assert.ok(bundleCss() === read("tangle.css"), "tangle.css is out of date: run `make build`");
 });
 
-test("src/index.js loads as ES modules, with the same exports as the bundle", async () => {
+test("src/index.js loads as ES modules, with the same exports as the bundle, plus version", async () => {
   const [src, bundle] = await Promise.all([import("../src/index.js"), import("../tangle.js")]);
-  assert.deepEqual(Object.keys(src).sort(), Object.keys(bundle).sort());
+  // The bundle adds `version`, from package.json.
+  assert.deepEqual([...Object.keys(src), "version"].sort(), Object.keys(bundle).sort());
 });

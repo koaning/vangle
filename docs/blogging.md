@@ -16,9 +16,13 @@ the base template, so every post can use the elements:
 Or skip the copying and load them from jsDelivr:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/koaning/vangle@v0.1.0/tangle.min.css">
-<script type="module" src="https://cdn.jsdelivr.net/gh/koaning/vangle@v0.1.0/tangle.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.css">
+<script type="module" src="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.js"></script>
 ```
+
+These serve the newest release. A post stays up for years, so pin it to the release you wrote it
+with: add `@v` and the version after `vangle`, such as the newest one in the
+[changelog](changelog.md). While vangle is on 0.x, a new minor version can change how things work.
 
 Pages without any `t-*` elements pay only for downloading the file, about 40 KB gzipped.
 Nothing else is loaded or run. Formulas fetch KaTeX only when they appear.

@@ -11,6 +11,8 @@
 // - no two modules declare the same top-level name (the bundle won't parse)
 // - no module assigns to a variable it imports (ES modules forbid it anyway)
 // CSS is simpler: src/index.css @imports the files under src/css/ in order.
+// The version comes from package.json, the only place it's written: both
+// bundles name it in their first line, and tangle.js exports it as `version`.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +30,9 @@ const names = (list) =>
     .map((s) => s.trim())
     .filter(Boolean);
 const where = (file) => relative(ROOT, file);
+
+/** The version in package.json. */
+export const packageVersion = () => JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
 
 /** The source files in bundle order: each after the files it imports. */
 function collect(entry) {
@@ -78,8 +83,11 @@ export function bundleJs(entry = join(ROOT, "src/index.js")) {
   });
   for (const name of pub) if (!declared.has(name)) throw new Error(`${name} is exported by src/index.js but not declared with export`);
 
-  const header = headerOf(index).replace(/^\/\/ \S+:/, "// tangle.js:");
-  return `${header}//\n// Built by \`make build\` from src/. Edit the files there, not this one.\n\n${parts.join("\n\n")}\n`;
+  const version = packageVersion();
+  if (pub.has("version")) throw new Error("src/index.js can't export `version`: the bundle adds it, from package.json");
+  const header = headerOf(index).replace(/^\/\/ \S+:/, `// tangle.js ${version}:`);
+  const stamp = `// The version of this file, from package.json.\nexport const version = ${JSON.stringify(version)};`;
+  return `${header}//\n// Built by \`make build\` from src/. Edit the files there, not this one.\n\n${parts.join("\n\n")}\n\n${stamp}\n`;
 }
 
 export function bundleCss(entry = join(ROOT, "src/index.css")) {
@@ -88,7 +96,8 @@ export function bundleCss(entry = join(ROOT, "src/index.css")) {
   const parts = [...text.matchAll(/^@import\s+"([^"]+)";/gm)].map(([, path]) =>
     readFileSync(join(dirname(entry), path), "utf8").trimEnd(),
   );
-  return `${header}/* Built by \`make build\` from src/. Edit the files there, not this one. */\n\n${parts.join("\n\n")}\n`;
+  const named = header.replace(/^\/\* tangle\.css:/, `/* tangle.css ${packageVersion()}:`);
+  return `${named}/* Built by \`make build\` from src/. Edit the files there, not this one. */\n\n${parts.join("\n\n")}\n`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -19,7 +19,7 @@ const TYPES = {
 };
 const RELOAD = `<script>new EventSource("/__reload").onmessage = () => location.reload();</script>`;
 const IGNORED = /^(\.git|_site|node_modules|\.context)\/|^(docs\/[^/]+\.html|index\.html|tangle\.js|tangle\.css)$/;
-const SOURCE = /\.md$|^src\/|^site\/(build|bundle)\.js$/;
+const SOURCE = /\.md$|^src\/|^site\/(build|bundle)\.js$|^package\.json$/;
 
 const clients = new Set();
 

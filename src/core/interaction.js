@@ -221,6 +221,16 @@ function closeEditor(commit, { strict = false } = {}) {
 }
 
 /**
+ * An open <t-popover> is in the top layer, above everything else on the page. A
+ * popup that opens from inside one goes in the top layer too, so it shows above it.
+ */
+function raiseOver(popup, el) {
+  if (!el.closest("t-popover") || typeof popup.showPopover !== "function") return;
+  popup.popover = "manual";
+  popup.showPopover();
+}
+
+/**
  * Adds a popup to the page and centers it just under `el`, keeping it inside the window.
  * Inside an open <dialog> the popup goes in the dialog, since a modal one makes the rest of
  * the page inert. There it's fixed to the viewport, so the dialog's overflow doesn't clip it.
@@ -228,6 +238,7 @@ function closeEditor(commit, { strict = false } = {}) {
 function placeBelow(popup, el) {
   const dialog = el.closest("dialog[open]");
   (dialog ?? document.body).append(popup);
+  raiseOver(popup, el);
   if (dialog) popup.style.position = "fixed";
   const dx = dialog ? 0 : window.scrollX;
   const dy = dialog ? 0 : window.scrollY;

@@ -16,9 +16,13 @@ the base template, so every post can use the elements:
 Or skip the copying and load them from jsDelivr:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/koaning/vangle@v0.1.0/tangle.min.css">
-<script type="module" src="https://cdn.jsdelivr.net/gh/koaning/vangle@v0.1.0/tangle.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.css">
+<script type="module" src="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.js"></script>
 ```
+
+These serve the newest release. A post stays up for years, so pin it to the release you wrote it
+with: add `@v` and the version after `vangle`, such as the newest one in the
+[changelog](changelog.md). While vangle is on 0.x, a new minor version can change how things work.
 
 Pages without any `t-*` elements pay only for downloading the file, about 40 KB gzipped.
 Nothing else is loaded or run. Formulas fetch KaTeX only when they appear.
@@ -96,7 +100,8 @@ that both use `x` don't interfere with each other.
 
 ## In a dialog {#dialog}
 
-vangle has no modal element, because HTML has one. Put elements in a `<dialog>` and open it with
+vangle has no modal element, because HTML has one. (For a note that doesn't block the page, use
+[`<t-popover>`](t-popover.md).) Put elements in a `<dialog>` and open it with
 an invoker button (`commandfor` names the dialog, `command="show-modal"` opens it). It needs no
 script. The elements in it share variables with the rest of the page as usual. The click-to-type box and
 the [`<t-select>`](t-select.md) menu open inside the dialog, and <kbd>Esc</kbd> closes them before it

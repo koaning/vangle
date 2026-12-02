@@ -1,4 +1,4 @@
-/* tangle.css: styles for tangle.js. Override the custom properties to theme. */
+/* tangle.css 0.2.0: styles for tangle.js. Override the custom properties to theme. */
 /* Built by `make build` from src/. Edit the files there, not this one. */
 
 :root {
@@ -85,6 +85,28 @@ t-fetch {
 /* A scope groups content without adding a box of its own. */
 t-scope {
   display: contents;
+}
+
+/* A popover's contents stay hidden until tangle.js runs and puts them in the popover. */
+t-popover:not(:defined) {
+  display: none;
+}
+
+/* An element that opens a <t-popover for>: clickable, and with a dotted underline when it's
+   text, like a <t-popover label>. */
+.t-popover-for {
+  cursor: pointer;
+}
+
+.t-popover-for.is-inline {
+  text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+.t-popover-for.is-inline:hover,
+.t-popover-for.is-inline[aria-expanded="true"] {
+  text-decoration-color: var(--tangle-accent);
 }
 
 /* A floating panel. Until tangle.js runs, its contents show in place. */
@@ -1172,6 +1194,12 @@ t-flow {
   color: var(--tangle-error);
 }
 
+/* Opened from inside a <t-popover>, it's a popover too: undo the browser's popover styles. */
+.tangle-editor[popover] {
+  inset: auto;
+  margin: 0;
+}
+
 /* The menu of a <t-select>: a search field over the options. */
 .tangle-menu {
   --tangle-c: var(--tangle-color, var(--tangle-accent));
@@ -1230,6 +1258,14 @@ t-flow {
 .tangle-menu .tangle-menu-empty {
   cursor: default;
   opacity: 0.6;
+}
+
+/* Opened from inside a <t-popover>, it's a popover too: undo the browser's popover styles. */
+.tangle-menu[popover] {
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  color: inherit;
 }
 
 /* Vega -------------------------------------------------------------------- */

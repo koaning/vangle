@@ -189,6 +189,16 @@ stop();
 |---|---|
 | `registerEngine(lang, factory)` | Lets [`<t-codecell lang="…">`](t-codecell.md#engines) run another language. Cells waiting on it run once it's registered. |
 
+## Version
+
+`version` is the version of the `tangle.js` you loaded, such as the one at the top of the
+[changelog](changelog.md):
+
+```js
+import { version } from "/tangle.js";
+console.log(`vangle ${version}`);
+```
+
 ## Configuration {#configuration}
 
 `configure(options)` changes global defaults. Call it in the same module that imports

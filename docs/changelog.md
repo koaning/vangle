@@ -1,0 +1,44 @@
+# Changelog
+
+What changed in each release of vangle. Versions follow [semantic versioning](https://semver.org/):
+while vangle is on 0.x, a new minor version (0.3.0) can change how things work, and a patch
+(0.2.1) only fixes things. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## Unreleased
+
+## 0.2.0 - 2026-12-02
+
+The first release. To pin a page to it, add `@v` and this version after `vangle` in the jsDelivr
+URL. Without a version, the URL loads the newest release.
+
+### Added
+
+- [`<t-popover>`](t-popover.md): a note that opens from an underlined word or number, or
+  from an icon in a corner of a box (`corner="top-right"`). It opens in the top layer, so it never
+  moves the page, and its contents can be live elements. Hover to peek, click to keep it open
+  while you drag numbers elsewhere.
+- `version`, exported by `tangle.js`: the version of the file you loaded.
+- This changelog, and `make release`.
+- Everything from before releases had versions:
+  - Values the reader changes: `<t-num>`, `<t-choice>`, `<t-select>` and `<t-text>`, with
+    `previous` to keep the value from before a change.
+  - Variables and results: `<t-var>`, `<t-let>`, `<t-out>`, `<t-fetch>` and `<t-scope>`.
+  - Code and markup: `<t-call>`, `<t-tag>` and `<t-codecell>`.
+  - Math and diagrams: `<t-math>`, `<t-formula-dag>` and `<t-flow>`.
+  - Charts and data: `<t-vega>`, `<t-obsplot>`, `<t-jsxgraph>`, `<t-graph>`, `<t-treemap>` and
+    `<t-nested-table>`.
+  - Drawing: `<t-paint>` and `<t-sketch>`.
+  - Layout and debugging: `<t-panel>`, `<t-debug>` and `?tangle-debug`.
+  - The JavaScript API: `scopeOf`, `Scope` (with `preview`, `commit` and `revert`), signals,
+    `TangleElement`, `registerFunction`, `registerFormat`, `registerEngine`, `tangleCall` and
+    `configure`.
+  - The docs site, the gallery and `llms.txt`.
+
+### Fixed
+
+- The jsDelivr links in the README and the docs loaded `@v0.1.0`, a tag that was never made, so
+  they didn't load at all. They now load the newest release.
+- The best angle on the projectile gallery page sat outside the page's `<t-scope>` and couldn't
+  show its value. It's now inside, and its derivation opens in a `<t-popover>`.
+- The click-to-type field of a `<t-num>` and the menu of a `<t-select>` open above a popover
+  they're in.

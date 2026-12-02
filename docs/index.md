@@ -20,9 +20,13 @@ the page's `<head>`, or to your blog's layout template:
 Or load both from jsDelivr instead of copying them:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/koaning/vangle@v0.1.0/tangle.min.css">
-<script type="module" src="https://cdn.jsdelivr.net/gh/koaning/vangle@v0.1.0/tangle.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.css">
+<script type="module" src="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.js"></script>
 ```
+
+These URLs serve the newest release. To keep a page on one release, add `@v` and its version
+after `vangle`, with a version from the [changelog](changelog.md). While vangle is on 0.x, a new
+minor version can change how things work.
 
 That's all. KaTeX is only downloaded on pages that contain a [`<t-math>`](t-math.md) formula.
 
@@ -101,6 +105,7 @@ RSS readers and no-JS browsers still get a readable sentence.
 | [`<t-nested-table>`](t-nested-table.md) | A hierarchy as a table whose rows open and close, with totals and shares. |
 | [`<t-paint>`](t-paint.md) | A canvas the reader draws on, with the drawing as a variable. |
 | [`<t-sketch>`](t-sketch.md) | An infinite whiteboard of vector strokes, with the board as a JSON variable. |
+| [`<t-popover>`](t-popover.md) | A note behind an underlined word or number, or an icon, with live values, that opens without moving the page. |
 | [`<t-scope>`](t-scope.md) | Giving part of the page its own variables. |
 
 For charts and other custom logic, the same variables are available from

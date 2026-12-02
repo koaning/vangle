@@ -6,6 +6,13 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ## Unreleased
 
+### Added
+
+- `scrub` on [`<t-codecell>`](t-codecell.md): the reader drags a number in the code sideways to
+  change it, and the cell runs as it changes, so a parameter can be explored without first
+  making it a `<t-num>`. The step follows the number's decimals, Shift takes bigger steps and
+  Alt smaller ones. A minus sign comes and goes as the number crosses zero.
+
 ## 0.3.0 - 2026-12-02
 
 ### Added

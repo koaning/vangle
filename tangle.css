@@ -584,6 +584,16 @@ t-codecell .tok-propertyName.tok-definition {
   color: var(--tangle-accent);
 }
 
+/* With `scrub`, numbers are dragged sideways. Inline-block, since touch-action
+   doesn't apply to inline elements: a sideways drag scrubs, a vertical one scrolls. */
+t-codecell[scrub] .tok-number {
+  display: inline-block;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 60%, transparent);
+  text-underline-offset: 0.2em;
+}
+
 /* Formulas ---------------------------------------------------------------- */
 
 t-math[display] {

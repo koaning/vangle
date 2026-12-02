@@ -1,6 +1,6 @@
 {
   "name": "vangle",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Reactive documents for static HTML, after Bret Victor's Tangle, with KaTeX support.",
   "type": "module",
   "main": "tangle.js",
@@ -9,6 +9,10 @@
     "build": "node site/bundle.js",
     "test": "node --test",
     "docs": "node site/build.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/koaning/vangle"
   },
   "license": "MIT"
 }

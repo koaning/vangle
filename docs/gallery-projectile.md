@@ -38,6 +38,17 @@ instead of its symbol.
   </t-formula-dag>
   <p>It lands <t-out expr="D" format="%.1f m"></t-out> away: <t-out expr="X" format="%.1f m"></t-out> downrange
     and <t-out expr="Z" format="%.1f m"></t-out> to the side, after <t-out expr="t" format="%.2f s"></t-out> in the air.</p>
+  <t-let name="best" expr="Math.atan2(g, -ax) * 90 / Math.PI"></t-let>
+  <p>With this wind, the throw that goes farthest downrange is at
+    <t-popover><t-out slot="label" expr="best" format="%.1f°"></t-out>
+      The time in the air is <t-math>t = 2v\sin\theta / g</t-math>. Put it into <t-math>X</t-math>:
+      <t-math display>X(\theta) = \frac{v^2}{g}\left[\sin 2\theta + \frac{a_x}{g}\,(1 - \cos 2\theta)\right]</t-math>
+      The farthest throw is where the slope of <t-math>X</t-math> against <t-math>\theta</t-math> is zero:
+      <t-math display>\tan 2\theta = -\frac{g}{a_x} = -\frac{\val[%.1f]{g}}{\val[%.2f]{ax}} \quad\Rightarrow\quad \theta = \val[%.1f]{best}^\circ</t-math>
+      The launch speed <t-math>v</t-math> cancels, so it never moves the best angle. Only the wind's
+      forward part <t-math>a_x</t-math> does: a tailwind tips it above 45°, a headwind below. Turn the
+      wind to <t-num name="phi" min="0" max="355" step="5">60</t-num>° and watch.
+    </t-popover>.</p>
   <t-obsplot>
     <script type="text/plain">
     {
@@ -178,9 +189,9 @@ and the wind adds `½ a_x t²` downrange and `½ a_z t²` to the side. The wind 
 `a_w` toward the direction `φ`: 0° is a tailwind, 180° a headwind and 90° a push to the left.
 
 Without wind, the throw that goes farthest downrange is at 45°. With wind, it isn't. A higher
-throw stays up longer, which gives a tailwind more time to push. Right now the farthest throw
-downrange is at <t-out expr="Math.atan2(g, -ax) * 90 / Math.PI" format="%.1f°"></t-out>, from
-setting the slope of `X` against `θ` to zero.
+throw stays up longer, which gives a tailwind more time to push. Hover the best angle, under
+the diagram, to see it worked out with the numbers you've set. Click it, and it stays open while
+you drag the numbers above it.
 
 This is a simplification. Real wind acts through drag, on the ball's speed relative to the air,
 and that has no closed form for the time of flight. Drag also slows the ball in still air, so a
@@ -193,6 +204,11 @@ which makes it a variable, so the `<t-out>`s and both [`<t-obsplot>`](t-obsplot.
 `t`, `X`, `Z` and `H` straight from the diagram. `v` and `theta` are `<t-num>`s in the first
 sentence, and the diagram's `params` declare the other three numbers. A short script works out
 the charts' limits from the throw and glides them to new ones, so the whole throw stays in view.
+
+The derivation of the best angle is a [`<t-popover>`](t-popover.md), with the angle's `<t-out>`
+as its `slot="label"`, so the number itself is underlined and opens it. Its
+contents are ordinary live elements, `<t-math>` with `\val{}` and a `<t-num>` for the wind's
+direction, in the same scope as the rest, so they update while it's open.
 
 The rows come from `row`. On its own, a formula that uses nothing sits in the top row, so `v_x`,
 `a_x` and `a_z` would sit beside `v_y`. `row: 2` on all three moves the horizontal motion below

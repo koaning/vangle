@@ -57,3 +57,11 @@
   cursor: default;
   opacity: 0.6;
 }
+
+/* Opened from inside a <t-popover>, it's a popover too: undo the browser's popover styles. */
+.tangle-menu[popover] {
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}

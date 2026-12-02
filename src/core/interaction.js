@@ -162,6 +162,7 @@ export function openEditor(el, { text = false } = {}) {
   else input.value = typeof value === "number" ? formatValue(value, null, meta.step) : "";
   if (meta.color) input.style.setProperty("--tangle-color", meta.color);
   document.body.append(input);
+  raiseOver(input, el);
   placeBelow(input, el);
   editor = { input, scope, name, meta, text, where: occurrence(el) };
   active.value = keyOf(scope, name);
@@ -221,6 +222,16 @@ function closeEditor(commit, { strict = false } = {}) {
   }
 }
 
+/**
+ * An open <t-popover> is in the top layer, above everything else on the page. A
+ * popup that opens from inside one goes in the top layer too, so it shows above it.
+ */
+function raiseOver(popup, el) {
+  if (!el.closest("t-popover") || typeof popup.showPopover !== "function") return;
+  popup.popover = "manual";
+  popup.showPopover();
+}
+
 /** Centers a popup (already on the page) just under `el`, keeping it inside the window. */
 function placeBelow(popup, el) {
   const rect = el.getBoundingClientRect();
@@ -257,6 +268,7 @@ export function openMenu(el, options, query = "") {
   input.setAttribute("aria-controls", list.id);
   box.append(input, list);
   document.body.append(box);
+  raiseOver(box, el);
   menu = { el, box, input, list, options, scope, name, original: scope.peek(name), shown: [], index: -1 };
   el.setAttribute("aria-expanded", "true");
   renderMenu();

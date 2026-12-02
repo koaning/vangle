@@ -1,4 +1,4 @@
-.PHONY: all build docs site test serve dev pr
+.PHONY: all build docs site test serve dev pr release
 
 # Rebuild everything and run the tests.
 all: build test
@@ -33,6 +33,12 @@ serve:
 # and reload open pages on any change.
 dev:
 	PORT=$(PORT) node site/serve.js
+
+# Release the version in package.json: bump it there in a commit on main, then run
+# this with origin/main checked out. It dates the "Unreleased" notes in docs/changelog.md, tags v<version>, pushes,
+# and makes a GitHub release. See site/release.js.
+release:
+	node site/release.js
 
 # Test, then push the current branch and open a pull request against main,
 # filled in from the commits. Commit your work first.

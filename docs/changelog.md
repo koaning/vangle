@@ -6,6 +6,16 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ## Unreleased
 
+### Added
+
+- [`<t-btn>`](t-btn.md): a button with vangle's look. `name="runs"` adds one to `runs` per
+  press, so whatever reads it runs again: a simulation reruns without any JavaScript. With
+  `toggle`, the variable is `true` or `false` and a press flips it. A ring fades out for a second
+  after each press. `hover="h"` makes `h` true while the pointer or the keyboard is on the button,
+  and a `t-hover` event fires, so a page can preview what a press would do with `scope.preview`.
+- The [matrix gallery page](gallery-matrix.md) previews a preset while you hover it, and the
+  gallery's buttons are `<t-btn>`s.
+
 ## 0.2.0 - 2026-12-02
 
 The first release. To pin a page to it, add `@v` and this version after `vangle` in the jsDelivr

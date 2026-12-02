@@ -36,6 +36,7 @@ export const NAV = [
     ["t-choice", "<code>&lt;t-choice&gt;</code>"],
     ["t-select", "<code>&lt;t-select&gt;</code>"],
     ["t-text", "<code>&lt;t-text&gt;</code>"],
+    ["t-btn", "<code>&lt;t-btn&gt;</code>"],
     ["t-call", "<code>&lt;t-call&gt;</code>"],
     ["t-fetch", "<code>&lt;t-fetch&gt;</code>"],
     ["t-codecell", "<code>&lt;t-codecell&gt;</code>"],

@@ -120,6 +120,7 @@ td:first-child { white-space: nowrap; }
   cursor: pointer;
 }
 .example button:hover { border-color: var(--muted); }
+.example > t-btn { margin-bottom: 1rem; }
 details.source pre { margin-top: 0.4rem; }
 
 .callout {

@@ -43,11 +43,11 @@ high. So the winner tends to overpay. That's the winner's curse.
     }
     </script>
   </t-obsplot>
-  <button type="button" id="reroll">Another auction</button>
+  <t-btn name="seed">Another auction</t-btn>
 </div>
 
 <script type="module" data-show-source>
-  import { registerFunction, scopeOf } from "../tangle.js";
+  import { registerFunction } from "../tangle.js";
 
   // mulberry32, a small seeded random number generator: the same seed gives the same auctions.
   function random(seed) {
@@ -115,10 +115,6 @@ high. So the winner tends to overpay. That's the winner's curse.
   registerFunction("overpayments", overpayments);
   registerFunction("topGap", topGap);
   registerFunction("mean", (xs) => xs.reduce((sum, x) => sum + x, 0) / xs.length);
-
-  // Every auction on the page draws from `seed`, so a new seed reruns them all.
-  const scope = scopeOf(document.body);
-  document.querySelector("#reroll").addEventListener("click", () => scope.set("seed", scope.peek("seed") + 1));
 </script>
 
 <style data-show-source>
@@ -270,7 +266,7 @@ The approximation for *a<sub>n</sub>* is
   registration runs again once the function exists.
 - **Seeded randomness.** Every auction draws from `seed`, so dragging a number reruns the same
   auctions with new settings instead of new random ones. That's why the curves are smooth.
-  The button just adds one to `seed`.
+  The button is a [`<t-btn name="seed">`](t-btn.md), which adds one to `seed` per press.
 - **One pass for every crowd size.** Auction number `run` always starts with the same guesses,
   so `overpayments` deals out 100 guesses per auction and keeps a running maximum. That's the
   winner for 2 bidders, then 3, and so on up to 100, without rerunning anything.

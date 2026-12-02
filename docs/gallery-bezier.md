@@ -13,7 +13,7 @@ The last point lands on the curve, and as *t* runs from 0 to 1, it traces all of
       B(\tangle{t}) = \val[%.3f]{(1 - t) ** 3}\,P_0 + \val[%.3f]{3 * (1 - t) ** 2 * t}\,P_1
       + \val[%.3f]{3 * (1 - t) * t ** 2}\,P_2 + \val[%.3f]{t ** 3}\,P_3
     </t-math>
-    <div class="controls"><button type="button" class="play">Play</button></div>
+    <div class="controls"><t-btn class="play">Play</t-btn></div>
     <t-jsxgraph x="0 10" y="0.3 6.5">
       <script type="text/plain">
         // The control points are plain JSXGraph points: the board keeps them, not the page.
@@ -66,7 +66,6 @@ The last point lands on the curve, and as *t* runs from 0 to 1, it traces all of
   .level1 { color: light-dark(#246bce, #75a7ff); }
   .level2 { color: light-dark(#b45b1b, #ffad66); }
   .bezier-demo .controls { display: flex; justify-content: center; margin: 0.25rem 0 0.5rem; }
-  .bezier-demo .controls button { margin: 0; }
   .bezier-demo .tangle-jsxgraph { aspect-ratio: 10 / 6.5; }
   .bezier-demo .control { stroke: currentColor; fill: var(--tangle-surface, white); stroke-width: 2; }
   .bezier-demo .hull { stroke: currentColor; stroke-opacity: 0.35; stroke-width: 1.5; stroke-dasharray: 4 5; }

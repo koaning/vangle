@@ -17,12 +17,12 @@ Drag the numbers in the matrix or the tips of the arrows, or pick a preset.
       \qquad \det = \val[%.2f]{det} \qquad \text{area} = \val[%.2f]{Math.abs(det)}
     </t-math>
     <div class="presets">
-      <button type="button" data-matrix="1 0 0 1">Identity</button>
-      <button type="button" data-matrix="0 -1 1 0">Rotate 90°</button>
-      <button type="button" data-matrix="1 1 0 1">Shear</button>
-      <button type="button" data-matrix="1.5 0 0 0.5">Stretch</button>
-      <button type="button" data-matrix="-1 0 0 1">Mirror</button>
-      <button type="button" data-matrix="1 2 0.5 1">Flatten</button>
+      <t-btn data-matrix="1 0 0 1">Identity</t-btn>
+      <t-btn data-matrix="0 -1 1 0">Rotate 90°</t-btn>
+      <t-btn data-matrix="1 1 0 1">Shear</t-btn>
+      <t-btn data-matrix="1.5 0 0 0.5">Stretch</t-btn>
+      <t-btn data-matrix="-1 0 0 1">Mirror</t-btn>
+      <t-btn data-matrix="1 2 0.5 1">Flatten</t-btn>
     </div>
     <svg viewBox="-300 -170 600 340" role="img" aria-label="The plane, warped by the matrix">
       <defs>
@@ -124,26 +124,48 @@ Drag the numbers in the matrix or the tips of the arrows, or pick a preset.
   }
 
   // A preset glides to its matrix: every frame sets the four variables a little further along.
+  const names = ["a", "b", "c", "d"];
   let frame = null;
   const stopTween = () => cancelAnimationFrame(frame);
+  function glide(to, done) {
+    stopTween();
+    const from = names.map((name) => scope.peek(name));
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / 450);
+      const ease = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+      scope.setValues(Object.fromEntries(names.map((name, i) => [name, from[i] + (to[i] - from[i]) * ease])));
+      if (t < 1) frame = requestAnimationFrame(step);
+      else done?.();
+    };
+    frame = requestAnimationFrame(step);
+  }
+
+  // Hovering a preset previews it, leaving glides back, and a press keeps it. `home` is the
+  // matrix from before the preview, kept while the reader moves from one preset to the next.
+  let home = null;
   for (const button of root.querySelectorAll("[data-matrix]")) {
+    const to = button.dataset.matrix.split(" ").map(Number);
+    button.addEventListener("t-hover", (event) => {
+      if (event.detail.hover) {
+        home ??= names.map((name) => scope.peek(name));
+        glide(to);
+      } else if (home) {
+        glide(home, () => (home = null));
+      }
+    });
     button.addEventListener("click", () => {
-      stopTween();
-      const names = ["a", "b", "c", "d"];
-      const from = names.map((name) => scope.peek(name));
-      const to = button.dataset.matrix.split(" ").map(Number);
-      const start = performance.now();
-      const step = (now) => {
-        const t = Math.min(1, (now - start) / 600);
-        const ease = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-        scope.setValues(Object.fromEntries(names.map((name, i) => [name, from[i] + (to[i] - from[i]) * ease])));
-        if (t < 1) frame = requestAnimationFrame(step);
-      };
-      frame = requestAnimationFrame(step);
+      home = null;
+      glide(to);
     });
   }
-  // Dragging a number in the formula takes over from a running preset.
-  root.querySelector("t-math").addEventListener("pointerdown", stopTween);
+  // Dragging a number in the formula, or an arrow, takes over from a running preset.
+  const takeOver = () => {
+    stopTween();
+    home = null;
+  };
+  root.querySelector("t-math").addEventListener("pointerdown", takeOver);
+  for (const { handle } of arrows) handle.addEventListener("pointerdown", takeOver);
 </script>
 
 <style data-show-source>
@@ -152,7 +174,6 @@ Drag the numbers in the matrix or the tips of the arrows, or pick a preset.
   .j-hat { color: light-dark(#b45b1b, #ffad66); font-style: italic; }
 
   .matrix-demo .presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0.25rem 0 1rem; }
-  .matrix-demo .presets button { margin: 0; }
   .matrix-demo svg { display: block; width: 100%; height: auto; }
 
   .matrix-demo .paper line { stroke: currentColor; stroke-opacity: 0.07; }
@@ -202,5 +223,8 @@ Drag the numbers in the matrix or the tips of the arrows, or pick a preset.
 - **Presets are animations.** A button sets the four variables on every animation frame,
   easing from the current matrix to the preset's. Nothing else knows it's an animation: it's
   just values changing.
+- **Hovering previews a preset.** The presets are [`<t-btn>`](t-btn.md)s. Their `t-hover`
+  event glides the plane to the preset while the pointer (or keyboard) is on it and back when
+  it leaves. A press keeps it.
 
 Open the source panels above for the full markup, script and styles.

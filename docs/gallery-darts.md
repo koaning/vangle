@@ -42,8 +42,8 @@ shape. Every stroke rethrows the same darts at the new drawing.
   <t-let name="estimate" expr="100 * hits / n"></t-let>
   <t-let name="margin" expr="2 * Math.sqrt(estimate * (100 - estimate) / n)"></t-let>
   <t-let name="truth" expr="100 * inked(shape)"></t-let>
-  <button type="button" id="rethrow">Throw again</button>
-  <button type="button" id="blank">Blank canvas</button>
+  <t-btn name="seed">Throw again</t-btn>
+  <t-btn id="blank">Blank canvas</t-btn>
 </div>
 
 <script type="module" data-show-source>
@@ -99,7 +99,6 @@ shape. Every stroke rethrows the same darts at the new drawing.
   registerFunction("inked", inked);
 
   const scope = scopeOf(paint);
-  document.querySelector("#rethrow").addEventListener("click", () => scope.set("seed", scope.peek("seed") + 1));
   // Setting the variable loads a picture into the canvas; an empty one clears it.
   document.querySelector("#blank").addEventListener("click", () => scope.set("shape", ""));
 </script>
@@ -168,5 +167,5 @@ if the disc is still there. Click **Clear** in the toolbar to bring it back, sin
   run again after each stroke. The pixels are read once per drawing and shared.
 - **The starting disc is an SVG** in the `src` attribute, as a data URL. Clear goes back to it.
 - **Seeded randomness.** The darts come from `seed`, so painting moves the ink, not the darts.
-  **Throw again** adds one to `seed`, and **Blank canvas** sets `shape` to an empty string,
+  **Throw again** is a [`<t-btn name="seed">`](t-btn.md), which adds one to `seed` per press, and **Blank canvas** sets `shape` to an empty string,
   which clears the canvas.

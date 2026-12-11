@@ -8,10 +8,25 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ### Added
 
+- [`<t-slider>`](t-slider.md): a slider for a number. A click on the track doesn't jump the
+  thumb there. It glides there with an ease-in-out, and the variable passes through every value on
+  the way, so readouts and charts sweep along with it. `duration` sets how long that takes (1000 ms
+  by default, `0` to jump). Keep the button down and drag, and the glide bends toward the pointer.
+  `easing` picks the curve: `ease-out`, `linear`, `ease-out-back` (a little past the spot and back),
+  any CSS `cubic-bezier(…)`, and others. With `smooth`, the values on the way are finer than the
+  step, so a chart moves on every frame instead of in steps, and the slider still lands on a step.
+- [`<t-slider2d>`](t-slider2d.md): a square pad that sets two variables at once, `x` from left to
+  right and `y` from bottom to top, and glides like `<t-slider>`.
 - `scrub` on [`<t-codecell>`](t-codecell.md): the reader drags a number in the code sideways to
   change it, and the cell runs as it changes, so a parameter can be explored without first
   making it a `<t-num>`. The step follows the number's decimals, Shift takes bigger steps and
   Alt smaller ones. A minus sign comes and goes as the number crosses zero.
+
+### Changed
+
+- `<t-slider>` is now a built-in element. A page that defines its own `<t-slider>`, as the
+  [Your own elements](custom-elements.md#slider) example used to, gets an error when it does so
+  after loading vangle. Rename yours (the example now calls it `<t-range>`) or use the built-in.
 
 ## 0.3.0 - 2026-12-02
 

@@ -12,9 +12,12 @@ import { config } from "./load.js";
 // ---------------------------------------------------------------------------
 
 export const PARAM = "[data-tangle-param]";
-export const hover = new Signal(null); // "scopeId:name" under the pointer
-export const active = new Signal(null); // "scopeId:name" being dragged or edited
+// "scopeId:name" under the pointer, or several separated by spaces (a <t-slider2d> sets two)
+export const hover = new Signal(null);
+export const active = new Signal(null); // "scopeId:name" being dragged or edited, or several
 export const keyOf = (scope, name) => `${scope.id}:${name}`;
+/** Whether `keys`, the value of hover or active, includes `key`. */
+export const hasKey = (keys, key) => keys != null && (keys === key || keys.split(" ").includes(key));
 
 let drag = null;
 let editor = null;
@@ -378,8 +381,8 @@ export function closeMenu(pick = false) {
 
 export function syncClasses(el, scope, name) {
   const key = keyOf(scope, name);
-  el.classList.toggle("is-hot", hover.peek() === key);
-  el.classList.toggle("is-active", active.peek() === key);
+  el.classList.toggle("is-hot", hasKey(hover.peek(), key));
+  el.classList.toggle("is-active", hasKey(active.peek(), key));
 }
 
 // The document-level listeners behind all of the above. Called once, in a browser.

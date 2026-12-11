@@ -1,6 +1,6 @@
 import { pending, effect, untracked, watchers, graphVersion } from "../core/signals.js";
 import { Formula, scopeOf } from "../core/scope.js";
-import { hover, keyOf } from "../core/interaction.js";
+import { hover, keyOf, hasKey } from "../core/interaction.js";
 import { Base } from "../core/element.js";
 
 // ---------------------------------------------------------------------------
@@ -205,7 +205,7 @@ export class TDebug extends Base {
         const key = keyOf(scope, row.name);
         const changed = this._seen.has(key) && !Object.is(this._seen.get(key), row.value);
         this._seen.set(key, row.value);
-        const hot = hover.peek() === key;
+        const hot = hasKey(hover.peek(), key);
         if (hot) for (const e of row.elements) outlined.add(e);
         return { ...row, key, changed, hot, color: scope.slot(row.name).meta.peek().color };
       });

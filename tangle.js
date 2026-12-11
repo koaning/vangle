@@ -685,9 +685,12 @@ function loadCodemirror() {
 // ---------------------------------------------------------------------------
 
 const PARAM = "[data-tangle-param]";
-const hover = new Signal(null); // "scopeId:name" under the pointer
-const active = new Signal(null); // "scopeId:name" being dragged or edited
+// "scopeId:name" under the pointer, or several separated by spaces (a <t-slider2d> sets two)
+const hover = new Signal(null);
+const active = new Signal(null); // "scopeId:name" being dragged or edited, or several
 const keyOf = (scope, name) => `${scope.id}:${name}`;
+/** Whether `keys`, the value of hover or active, includes `key`. */
+const hasKey = (keys, key) => keys != null && (keys === key || keys.split(" ").includes(key));
 
 let drag = null;
 let editor = null;
@@ -1051,8 +1054,8 @@ function closeMenu(pick = false) {
 
 function syncClasses(el, scope, name) {
   const key = keyOf(scope, name);
-  el.classList.toggle("is-hot", hover.peek() === key);
-  el.classList.toggle("is-active", active.peek() === key);
+  el.classList.toggle("is-hot", hasKey(hover.peek(), key));
+  el.classList.toggle("is-active", hasKey(active.peek(), key));
 }
 
 // The document-level listeners behind all of the above. Called once, in a browser.
@@ -1159,7 +1162,7 @@ function partsTex(parts, scope, text = (s) => s) {
       const meta = scope.meta(part.name);
       const value = scope.get(part.name);
       const shown =
-        !part.symbol || active.value === keyOf(scope, part.name)
+        !part.symbol || hasKey(active.value, keyOf(scope, part.name))
           ? toTex(value, meta.format, meta.step)
           : part.symbol;
       tex += `\\htmlData{tangle-param=${part.name}}{${shown}}`;
@@ -2091,20 +2094,23 @@ registerEngine("js", jsEngine);
 const Base = typeof HTMLElement === "undefined" ? class {} : HTMLElement;
 
 const NUMERIC_META = { min: "min", max: "max", step: "step", "pixels-per-step": "pixelsPerStep" };
-const PREVIOUS_TAGS = new Set(["t-num", "t-var", "t-text", "t-select"]);
+const PREVIOUS_TAGS = new Set(["t-num", "t-var", "t-text", "t-select", "t-slider"]);
 
-/** Read declaration attributes into the variable's metadata and set its initial value. */
-function declare(el, scope, name, initial) {
+/**
+ * Read declaration attributes into the variable's metadata and set its initial value.
+ * With a prefix, the attributes are named with it: "x-" reads x-min, x-max, and so on.
+ */
+function declare(el, scope, name, initial, prefix = "") {
   const patch = {};
   for (const [attr, key] of Object.entries(NUMERIC_META)) {
-    if (el.hasAttribute(attr)) patch[key] = Number(el.getAttribute(attr));
+    if (el.hasAttribute(prefix + attr)) patch[key] = Number(el.getAttribute(prefix + attr));
   }
   for (const attr of ["color", "label", "format"]) {
-    if (el.hasAttribute(attr)) patch[attr] = el.getAttribute(attr);
+    if (el.hasAttribute(prefix + attr)) patch[attr] = el.getAttribute(prefix + attr);
   }
   // A <t-num>'s format only becomes the variable's default if none is set yet.
   if (el.localName === "t-num" && scope.slot(name).meta.peek().format) delete patch.format;
-  if (PREVIOUS_TAGS.has(el.localName) && el.hasAttribute("previous")) {
+  if (!prefix && PREVIOUS_TAGS.has(el.localName) && el.hasAttribute("previous")) {
     const prev = el.getAttribute("previous");
     if (prev && NAME_RE.test(prev) && prev !== name) scope.trackPrevious(name, prev);
     else console.error(`tangle: <${el.localName}> needs a valid previous="…" (different from name)`, el);
@@ -2165,9 +2171,12 @@ export class TangleElement extends Base {
     watchers.add(this);
     bumpGraph();
   }
-  /** Declare `name` from this element's min, max, step, color, label and format attributes. */
-  declare(name, initial) {
-    declare(this, this.scope, name, initial);
+  /**
+   * Declare `name` from this element's min, max, step, color, label and format attributes,
+   * or from x-min, x-max and so on with the prefix "x-".
+   */
+  declare(name, initial, prefix = "") {
+    declare(this, this.scope, name, initial, prefix);
   }
   /** Let the reader drag, type or arrow-key `name` on `target`, like a <t-num>. */
   makeDraggable(name, target = this) {
@@ -5267,6 +5276,446 @@ class TNum extends TangleElement {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Glides: values that ease from where they are to where they're going, over a
+// fixed time. The target may move while they do (the pointer is still down and
+// dragging), and the glide bends toward it, landing on it when the time is up.
+// ---------------------------------------------------------------------------
+
+const reducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
+/** Cubic ease-in-out: slow to leave, slow to arrive. */
+function easeInOut(u) {
+  return u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+}
+
+/**
+ * The curve of a CSS cubic-bezier(x1, y1, x2, y2): time in, progress out. A y outside
+ * 0 to 1 overshoots. x(t) is solved for t by Newton's method, with bisection as a fallback.
+ */
+function cubicBezier(x1, y1, x2, y2) {
+  const at = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  const slope = (a, b, t) => 3 * a * (1 - t) ** 2 + 6 * (b - a) * t * (1 - t) + 3 * (1 - b) * t * t;
+  return (u) => {
+    if (u <= 0 || u >= 1) return u <= 0 ? 0 : 1;
+    let t = u;
+    for (let i = 0; i < 8; i++) {
+      const dx = at(x1, x2, t) - u;
+      const d = slope(x1, x2, t);
+      if (Math.abs(dx) < 1e-6) return at(y1, y2, t);
+      if (Math.abs(d) < 1e-6) break;
+      t -= dx / d;
+    }
+    let lo = 0;
+    let hi = 1;
+    t = u;
+    for (let i = 0; i < 40; i++) {
+      if (at(x1, x2, t) < u) lo = t;
+      else hi = t;
+      t = (lo + hi) / 2;
+    }
+    return at(y1, y2, t);
+  };
+}
+
+// The named easings. ease-in-out is the default. ease and linear are CSS's own;
+// ease-out-back runs a little past the target and comes back.
+const EASINGS = {
+  "ease-in-out": easeInOut,
+  "ease-in": (u) => u * u * u,
+  "ease-out": (u) => 1 - (1 - u) ** 3,
+  "ease-out-back": cubicBezier(0.34, 1.56, 0.64, 1),
+  ease: cubicBezier(0.25, 0.1, 0.25, 1),
+  linear: (u) => u,
+};
+
+/** The easing a name or "cubic-bezier(a, b, c, d)" stands for, or null if it's neither. */
+function parseEasing(text) {
+  const name = String(text ?? "").trim().toLowerCase();
+  if (EASINGS[name]) return EASINGS[name];
+  const m = name.match(/^cubic-bezier\(([^)]*)\)$/);
+  const args = m?.[1].split(",").map(Number);
+  if (args?.length !== 4 || !args.every(Number.isFinite)) return null;
+  if (args[0] < 0 || args[0] > 1 || args[2] < 0 || args[2] > 1) return null;
+  return cubicBezier(...args);
+}
+
+/** Where a glide from `from` toward `target` is after `elapsed` of `duration` milliseconds. */
+function glideAt(from, target, elapsed, duration, ease = easeInOut) {
+  if (!(duration > 0) || elapsed >= duration) return target;
+  return from + (target - from) * ease(Math.max(0, elapsed) / duration);
+}
+
+/**
+ * Glide the numbers in `from` toward those in `to`, calling `frame(values)` on every
+ * animation frame and `done()` once they land, along the curve `ease`. Returns `{ retarget(to), cancel() }`.
+ * A duration of 0, or a reader who asked for less motion, lands at once.
+ */
+function startGlide({ from, to, duration, ease = easeInOut, frame, done }) {
+  let target = to;
+  let raf = 0;
+  if (!(duration > 0) || reducedMotion()) {
+    frame(target);
+    done?.();
+    return { retarget() {}, cancel() {} };
+  }
+  const start = performance.now();
+  const tick = (now) => {
+    const elapsed = now - start;
+    frame(from.map((f, i) => glideAt(f, target[i], elapsed, duration, ease)));
+    if (elapsed >= duration) {
+      raf = 0;
+      done?.();
+    } else {
+      raf = requestAnimationFrame(tick);
+    }
+  };
+  raf = requestAnimationFrame(tick);
+  return {
+    retarget(next) {
+      target = next;
+    },
+    cancel() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    },
+  };
+}
+
+// How long a slider's thumb takes to glide to where the reader clicked, in milliseconds.
+const GLIDE_MS = 1000;
+
+// Shared by <t-slider> and <t-slider2d>: a thumb on an area, one variable per axis.
+// A press on the area glides the thumb there; if the pointer stays down and moves,
+// the glide bends toward it, and once it lands the thumb follows the pointer exactly.
+// A press on the thumb itself drags it straight away. The variables run through every
+// value on the way (previewed), and commit when the thumb has landed and the pointer is up.
+// On the way they snap to their steps, or with the attribute smooth, to a hundredth of a step,
+// so what reads them changes on every frame. Either way they land on a step.
+// Subclasses declare their variables, build their parts and call setup(axes, area, thumb),
+// where axes is [{ name, dir: "x" | "y" }]; describe(scope) sets their ARIA attributes.
+class SliderElement extends TangleElement {
+  setup(axes, area, thumb) {
+    Object.assign(this, { _axes: axes, _area: area, _thumb: thumb });
+    const scope = this.scope;
+    this._keys = axes.map((a) => keyOf(scope, a.name)).join(" ");
+    this.dataset.tangleHover = this._keys;
+    this.tabIndex = 0;
+    this.watch((s) => {
+      const values = axes.map((a) => (s.meta(a.name), Number(s.get(a.name))));
+      untracked(() => {
+        this.describe(s);
+        if (!this._gesture) this.show(values);
+      });
+    });
+    this.watch(() => {
+      const h = hover.value;
+      const act = active.value;
+      const keys = axes.map((a) => keyOf(scope, a.name));
+      this.classList.toggle("is-hot", keys.some((k) => hasKey(h, k)));
+      this.classList.toggle("is-active", Boolean(this._gesture) || keys.some((k) => hasKey(act, k)));
+    });
+    if (this._listening) return;
+    this._listening = true;
+    this.addEventListener("pointerdown", (e) => this.onPress(e));
+    this.addEventListener("pointermove", (e) => this.onMove(e));
+    this.addEventListener("pointerup", (e) => this.onRelease(e));
+    this.addEventListener("pointercancel", (e) => this.onRelease(e));
+    this.addEventListener("keydown", (e) => this.onKey(e));
+  }
+
+  disconnectedCallback() {
+    if (this._gesture) {
+      this._glide?.handle?.cancel();
+      this._glide = this._press = null;
+      this.finish();
+    }
+    super.disconnectedCallback();
+  }
+
+  /** The glide's length in milliseconds, from the duration attribute. */
+  get duration() {
+    const ms = Number(this.getAttribute("duration"));
+    return this.hasAttribute("duration") && Number.isFinite(ms) ? Math.max(0, ms) : GLIDE_MS;
+  }
+
+  /** The glide's curve, from the easing attribute: a name such as ease-out, or cubic-bezier(…). */
+  get easing() {
+    const text = this.getAttribute("easing");
+    if (text == null) return easeInOut;
+    const ease = parseEasing(text);
+    if (!ease) console.error(`tangle: <${this.localName}> doesn't know easing="${text}"`, this);
+    return ease ?? easeInOut;
+  }
+
+  /** Whether the values on the way are finer than the step. */
+  get smooth() {
+    return this.hasAttribute("smooth");
+  }
+
+  /** `values` snapped to each axis's step, or with `fine`, to a hundredth of it. */
+  snapAll(values, fine = false) {
+    return values.map((v, i) => {
+      const meta = this.scope.slot(this._axes[i].name).meta.peek();
+      return snap(v, fine ? { ...meta, step: limits(meta).step / 100 } : meta);
+    });
+  }
+
+  /** The range an axis covers: the variable's min and max, else from 0 (or max − 100 for max ≤ 0) to 100. */
+  range(name) {
+    const { min, max, step } = limits(this.scope.slot(name).meta.peek());
+    const lo = Number.isFinite(min) ? min : Number.isFinite(max) && max <= 0 ? max - 100 : 0;
+    const hi = Number.isFinite(max) ? max : lo + 100;
+    return { lo, hi, step };
+  }
+
+  clamp(values) {
+    return values.map((v, i) => {
+      const { lo, hi } = this.range(this._axes[i].name);
+      return Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
+    });
+  }
+
+  /** The variables' values now: where the thumb is mid-gesture, else in the scope. */
+  current() {
+    return this._shown ?? this.clamp(this._axes.map((a) => Number(this.scope.peek(a.name))));
+  }
+
+  /** The values under the pointer (not clamped). */
+  valuesAt(event) {
+    const rect = this._area.getBoundingClientRect();
+    return this._axes.map(({ name, dir }) => {
+      const { lo, hi } = this.range(name);
+      const u =
+        dir === "x"
+          ? (event.clientX - rect.left) / (rect.width || 1)
+          : 1 - (event.clientY - rect.top) / (rect.height || 1);
+      return lo + u * (hi - lo);
+    });
+  }
+
+  /** Put the thumb at `values`, as the fractions --tangle-x and --tangle-y of the area. */
+  show(values) {
+    this._axes.forEach(({ name, dir }, i) => {
+      const { lo, hi } = this.range(name);
+      const u = hi > lo ? (values[i] - lo) / (hi - lo) : 0;
+      this.style.setProperty(`--tangle-${dir}`, String(Math.max(0, Math.min(1, u || 0))));
+    });
+  }
+
+  /** Mid-gesture: the thumb goes to `values` and the variables preview them, snapped. */
+  move(values) {
+    values = this.clamp(values);
+    this._shown = values;
+    this.show(values);
+    this.preview(this.snapAll(values, this.smooth));
+  }
+
+  preview(values) {
+    this._axes.forEach(({ name }, i) => {
+      if (!Object.is(values[i], this.scope.peek(name))) this.scope.preview(name, values[i]);
+    });
+  }
+
+  begin() {
+    if (this._gesture) return;
+    this._gesture = true;
+    this.classList.add("is-active");
+    active.value = this._keys;
+  }
+
+  /** The gesture is over: keep the values, and settle the thumb on them. */
+  finish() {
+    if (!this._gesture) return;
+    this._gesture = false;
+    // A smooth slider let go between two steps lands on the nearest.
+    this.preview(this.snapAll(this.current()));
+    this._shown = null;
+    for (const { name } of this._axes) this.scope.commit(name);
+    if (active.peek() === this._keys) active.value = null;
+    this.classList.remove("is-active");
+    this.show(this.current());
+  }
+
+  /** Glide from where the thumb is to `to`, finishing when it lands if the pointer is up. */
+  glideTo(to) {
+    this._glide?.handle?.cancel();
+    const token = {};
+    this._glide = token;
+    const handle = startGlide({
+      from: this.current(),
+      to: this.snapAll(this.clamp(to)), // so it lands on a step
+      duration: this.duration,
+      ease: this.easing,
+      frame: (values) => this.move(values),
+      done: () => {
+        if (this._glide !== token) return;
+        this._glide = null;
+        if (!this._press) this.finish();
+      },
+    });
+    if (this._glide === token) token.handle = handle;
+  }
+
+  onPress(event) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    this.focus({ preventScroll: true });
+    try {
+      this.setPointerCapture(event.pointerId);
+    } catch {}
+    const from = this.current();
+    const at = this.valuesAt(event);
+    const onThumb = event.composedPath().includes(this._thumb);
+    this.begin();
+    // On the thumb, keep the pointer where it grabbed it, so the thumb doesn't jump.
+    this._press = { id: event.pointerId, grab: onThumb ? at.map((v, i) => v - from[i]) : at.map(() => 0) };
+    if (onThumb) {
+      this._glide?.handle?.cancel();
+      this._glide = null;
+    } else {
+      this.glideTo(at);
+    }
+  }
+
+  onMove(event) {
+    const press = this._press;
+    if (!press || event.pointerId !== press.id) return;
+    const to = this.clamp(this.valuesAt(event).map((v, i) => v - press.grab[i]));
+    if (this._glide) this._glide.handle?.retarget(to);
+    else this.move(to);
+  }
+
+  onRelease(event) {
+    if (!this._press || event.pointerId !== this._press.id) return;
+    this._press = null;
+    if (!this._glide) this.finish();
+  }
+
+  // The arrow keys step at once, with Shift ten steps. A one-axis slider also glides
+  // to its ends with Home and End, and ten steps with Page Up and Page Down.
+  onKey(event) {
+    if (event.altKey || event.metaKey || event.ctrlKey || this._press) return;
+    const one = this._axes.length === 1;
+    const big = event.shiftKey ? 10 : 1;
+    const arrows = one
+      ? { ArrowRight: [1], ArrowUp: [1], ArrowLeft: [-1], ArrowDown: [-1] }
+      : { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+    const steps = this._axes.map((a) => this.range(a.name).step);
+    const now = this._axes.map((a) => Number(this.scope.peek(a.name)));
+    let glideTo = null;
+    if (arrows[event.key]) {
+      this._glide?.handle?.cancel();
+      this._glide = null;
+      const next = this.clamp(now.map((v, i) => v + arrows[event.key][i] * steps[i] * big));
+      this._axes.forEach(({ name }, i) => {
+        const value = snap(next[i], this.scope.slot(name).meta.peek());
+        if (this._gesture) this.scope.preview(name, value);
+        else this.scope.set(name, value);
+      });
+      this._shown = null;
+      this.finish();
+    } else if (one && (event.key === "Home" || event.key === "End")) {
+      const { lo, hi } = this.range(this._axes[0].name);
+      glideTo = [event.key === "Home" ? lo : hi];
+    } else if (one && (event.key === "PageUp" || event.key === "PageDown")) {
+      glideTo = [now[0] + (event.key === "PageUp" ? 10 : -10) * steps[0]];
+    } else {
+      return;
+    }
+    event.preventDefault();
+    if (glideTo) {
+      this.begin();
+      this.glideTo(glideTo);
+    }
+  }
+}
+
+// <t-slider name="speed" value="90" min="30" max="130" step="5"></t-slider>
+// A slider whose thumb glides to where the reader clicks, over `duration` milliseconds,
+// and the variable runs through the values on the way. Without a value it's another
+// view of a variable declared elsewhere.
+class TSlider extends SliderElement {
+  connectedCallback() {
+    const name = validName(this);
+    if (!name) return;
+    if (this.hasAttribute("value")) this._initial ??= parseNumber(this.getAttribute("value"));
+    this.declare(name, this._initial);
+    if (!this._parts) {
+      const part = (cls) => Object.assign(document.createElement("span"), { className: cls });
+      this._parts = { track: part("tangle-slider-track"), fill: part("tangle-slider-fill"), thumb: part("tangle-slider-thumb") };
+      this._parts.track.append(this._parts.fill, this._parts.thumb);
+      this.replaceChildren(this._parts.track);
+    }
+    this.setup([{ name, dir: "x" }], this._parts.track, this._parts.thumb);
+  }
+
+  describe(scope) {
+    const name = this._axes[0].name;
+    const meta = scope.slot(name).meta.peek();
+    decorate(this, scope, name);
+    this.setAttribute("aria-valuetext", formatValue(scope.peek(name), meta.format, meta.step));
+  }
+}
+
+// <t-slider2d x="a" y="b" x-min="0" x-max="10" y-min="0" y-max="10"></t-slider2d>
+// A square pad that sets two variables: x from left to right, y from bottom to top.
+// Like <t-slider>, its thumb glides to where the reader clicks. Each axis is declared
+// from the attributes with its prefix (x-value, x-min, x-max, x-step, x-label, x-format),
+// or by whatever else declares the variable.
+class TSlider2d extends SliderElement {
+  connectedCallback() {
+    const names = ["x", "y"].map((axis) => {
+      const name = this.getAttribute(axis);
+      if (name && NAME_RE.test(name)) return name;
+      console.error(`tangle: <t-slider2d> needs a valid ${axis}="…"`, this);
+      return null;
+    });
+    if (!names[0] || !names[1]) return;
+    this._initial ??= ["x", "y"].map((axis) =>
+      this.hasAttribute(`${axis}-value`) ? parseNumber(this.getAttribute(`${axis}-value`)) : undefined,
+    );
+    names.forEach((name, i) => this.declare(name, this._initial[i], i ? "y-" : "x-"));
+    for (const dim of ["width", "height"]) {
+      const size = this.getAttribute(dim);
+      if (size) this.style[dim] = /^\d+(\.\d+)?$/.test(size) ? `${size}px` : size;
+    }
+    const color = this.getAttribute("color")?.trim().split(/\s+/);
+    if (color?.length === 2) this.style.setProperty("--tangle-color", `light-dark(${color[0]}, ${color[1]})`);
+    else if (color?.[0]) this.style.setProperty("--tangle-color", color[0]);
+    if (!this._parts) {
+      const part = (cls) => Object.assign(document.createElement("span"), { className: cls });
+      this._parts = {
+        area: part("tangle-pad-area"),
+        across: part("tangle-pad-across"),
+        down: part("tangle-pad-down"),
+        thumb: part("tangle-pad-thumb"),
+      };
+      this._parts.area.append(this._parts.across, this._parts.down, this._parts.thumb);
+      this.replaceChildren(this._parts.area);
+    }
+    this.setup(
+      [
+        { name: names[0], dir: "x" },
+        { name: names[1], dir: "y" },
+      ],
+      this._parts.area,
+      this._parts.thumb,
+    );
+  }
+
+  describe(scope) {
+    const [x, y] = this._axes.map(({ name }) => {
+      const meta = scope.slot(name).meta.peek();
+      return { label: meta.label ?? name, text: formatValue(scope.peek(name), meta.format, meta.step) };
+    });
+    this.setAttribute("role", "slider");
+    this.setAttribute("aria-roledescription", "2D slider");
+    this.setAttribute("aria-label", this.getAttribute("label") ?? `${x.label} and ${y.label}`);
+    this.setAttribute("aria-valuetext", `${x.label} ${x.text}, ${y.label} ${y.text}`);
+  }
+}
+
 // <t-let name="calories" expr="cookies * 50"></t-let>
 // A named computed value, usable by other expressions and formulas.
 class TLet extends TangleElement {
@@ -6041,7 +6490,7 @@ class TDebug extends Base {
         const key = keyOf(scope, row.name);
         const changed = this._seen.has(key) && !Object.is(this._seen.get(key), row.value);
         this._seen.set(key, row.value);
-        const hot = hover.peek() === key;
+        const hot = hasKey(hover.peek(), key);
         if (hot) for (const e of row.elements) outlined.add(e);
         return { ...row, key, changed, hot, color: scope.slot(row.name).meta.peek().color };
       });
@@ -7215,9 +7664,9 @@ class TFormulaDag extends TangleElement {
 
   /** The name of the variable being dragged or edited, if it's in this scope. */
   activeName(scope) {
-    const key = active.value;
     const prefix = `${scope.id}:`;
-    return key && key.startsWith(prefix) ? key.slice(prefix.length) : null;
+    const key = active.value?.split(" ").find((k) => k.startsWith(prefix));
+    return key ? key.slice(prefix.length) : null;
   }
 
   /** A formula shows its value instead of its symbol while a variable it reads is changing. */
@@ -7340,7 +7789,7 @@ class TFormulaDag extends TangleElement {
       syncClasses(el, scope, el.dataset.tangleParam);
     }
     for (const el of this._root.querySelectorAll("[data-tangle-hover]")) {
-      el.classList.toggle("is-hot", key === el.dataset.tangleHover);
+      el.classList.toggle("is-hot", hasKey(key, el.dataset.tangleHover));
     }
     this.applyNoteHover();
   }
@@ -10026,8 +10475,6 @@ function graphColor(color, fallback) {
   return parts.length === 2 ? `light-dark(${parts[0]}, ${parts[1]})` : color;
 }
 
-const reducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-
 const radiusOf = (n) => Math.max(2, Number(n.size) || GRAPH_RADIUS);
 
 /** Whether two values hold the same node data, to stop a graph that reads its own pick from looping. */
@@ -11333,6 +11780,8 @@ if (typeof window !== "undefined" && window.customElements) {
     "t-scope": TScope,
     "t-var": TVar,
     "t-num": TNum,
+    "t-slider": TSlider,
+    "t-slider2d": TSlider2d,
     "t-let": TLet,
     "t-out": TOut,
     "t-choice": TChoice,

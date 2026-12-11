@@ -1,0 +1,150 @@
+/* Sliders: <t-slider> and the <t-slider2d> pad ------------------------------ */
+
+/* The element has the thumb's radius as padding, so the thumb's center reaches both ends
+   of the track (or every edge of the pad) without poking out. Its size never depends on
+   the value, so nothing around it moves. */
+t-slider,
+t-slider2d {
+  --tangle-c: var(--tangle-color, var(--tangle-accent));
+  --tangle-thumb: 1em;
+  position: relative;
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  outline: none;
+}
+
+t-slider {
+  display: inline-block;
+  width: 12em;
+  max-width: 100%;
+  height: 1.25em;
+  vertical-align: -0.3em;
+  padding-inline: calc(var(--tangle-thumb) / 2);
+}
+
+.tangle-slider-track {
+  position: absolute;
+  inset-inline: calc(var(--tangle-thumb) / 2);
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.tangle-slider-fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: calc(var(--tangle-x, 0) * 100%);
+  border-radius: inherit;
+  background: var(--tangle-c);
+}
+
+.tangle-slider-thumb,
+.tangle-pad-thumb {
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--tangle-thumb);
+  height: var(--tangle-thumb);
+  border: 2px solid var(--tangle-c);
+  border-radius: 50%;
+  background: var(--tangle-surface);
+  box-shadow: 0 1px 3px color-mix(in srgb, currentColor 25%, transparent);
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.tangle-slider-thumb {
+  left: calc(var(--tangle-x, 0) * 100%);
+  top: 50%;
+}
+
+/* Hovering anything that shows the variable lifts the thumb a little. */
+:is(t-slider, t-slider2d).is-hot :is(.tangle-slider-thumb, .tangle-pad-thumb),
+:is(t-slider, t-slider2d).is-active :is(.tangle-slider-thumb, .tangle-pad-thumb) {
+  transform: translate(-50%, -50%) scale(1.15);
+  box-shadow:
+    0 1px 3px color-mix(in srgb, currentColor 25%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--tangle-c) var(--tangle-soft), transparent);
+}
+
+:is(t-slider, t-slider2d).is-active :is(.tangle-slider-thumb, .tangle-pad-thumb) {
+  cursor: grabbing;
+}
+
+:is(t-slider, t-slider2d):focus-visible :is(.tangle-slider-thumb, .tangle-pad-thumb) {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tangle-c) 45%, transparent);
+}
+
+/* Once a gesture is over, or another element changes the variable, the thumb settles
+   onto the value in a moment. While it's gliding or dragged, it follows exactly. */
+:is(t-slider, t-slider2d):not(.is-active) :is(.tangle-slider-thumb, .tangle-pad-thumb) {
+  transition: transform 120ms ease, box-shadow 120ms ease, left 150ms ease, top 150ms ease;
+}
+
+:is(t-slider, t-slider2d):not(.is-active) :is(.tangle-slider-fill, .tangle-pad-across, .tangle-pad-down) {
+  transition: width 150ms ease, left 150ms ease, top 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(t-slider, t-slider2d) * {
+    transition: none !important;
+  }
+}
+
+/* The pad: a square with a faint grid, and lines through the thumb. */
+t-slider2d {
+  display: inline-block;
+  vertical-align: top;
+  width: 200px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  padding: calc(var(--tangle-thumb) / 2);
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 6px;
+  background:
+    linear-gradient(color-mix(in srgb, currentColor 6%, transparent) 1px, transparent 1px) center / 25% 25%,
+    linear-gradient(90deg, color-mix(in srgb, currentColor 6%, transparent) 1px, transparent 1px) center / 25% 25%,
+    color-mix(in srgb, var(--tangle-c) 3%, var(--tangle-surface));
+  cursor: crosshair;
+}
+
+t-slider2d[height] {
+  aspect-ratio: auto;
+}
+
+.tangle-pad-area {
+  position: absolute;
+  inset: calc(var(--tangle-thumb) / 2);
+}
+
+.tangle-pad-across,
+.tangle-pad-down {
+  position: absolute;
+  background: color-mix(in srgb, var(--tangle-c) 35%, transparent);
+  pointer-events: none;
+}
+
+.tangle-pad-across {
+  left: 0;
+  right: 0;
+  top: calc((1 - var(--tangle-y, 0)) * 100%);
+  height: 1px;
+}
+
+.tangle-pad-down {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--tangle-x, 0) * 100%);
+  width: 1px;
+}
+
+.tangle-pad-thumb {
+  left: calc(var(--tangle-x, 0) * 100%);
+  top: calc((1 - var(--tangle-y, 0)) * 100%);
+}

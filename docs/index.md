@@ -54,6 +54,8 @@ Try dragging the number. You can also click it to type a value, or focus it and 
 
 Every value in the document is a named *variable*. A variable is declared by
 [`<t-num>`](t-num.md),
+[`<t-slider>`](t-slider.md),
+[`<t-slider2d>`](t-slider2d.md),
 [`<t-var>`](t-var.md),
 [`<t-choice>`](t-choice.md),
 [`<t-select>`](t-select.md) or
@@ -91,6 +93,8 @@ RSS readers and no-JS browsers still get a readable sentence.
 | Element | Use it for |
 |---|---|
 | [`<t-num>`](t-num.md) | A number the reader can drag, type or step with the keyboard. |
+| [`<t-slider>`](t-slider.md) | A slider whose thumb glides to where the reader clicks. |
+| [`<t-slider2d>`](t-slider2d.md) | A square pad that sets two numbers at once, x and y. |
 | [`<t-var>`](t-var.md) | Declaring a variable without showing it, for example one used only in a formula. |
 | [`<t-let>`](t-let.md) | A named value computed from other variables. |
 | [`<t-out>`](t-out.md) | Showing the live result of an expression in the text. |

@@ -2,6 +2,7 @@ import { untracked } from "../core/signals.js";
 import { evalWith } from "../core/scope.js";
 import { loadD3 } from "../core/load.js";
 import { TangleElement } from "../core/element.js";
+import { reducedMotion } from "../core/glide.js";
 
 // ---------------------------------------------------------------------------
 // <t-graph>: nodes and edges from an expression, laid out by d3-force. The
@@ -104,8 +105,6 @@ export function graphColor(color, fallback) {
   const parts = color.trim().split(/\s+/);
   return parts.length === 2 ? `light-dark(${parts[0]}, ${parts[1]})` : color;
 }
-
-export const reducedMotion = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 const radiusOf = (n) => Math.max(2, Number(n.size) || GRAPH_RADIUS);
 

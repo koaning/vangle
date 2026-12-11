@@ -34,6 +34,8 @@ import { TPaint } from "./elements/t-paint.js";
 import { TSketch } from "./elements/t-sketch.js";
 import { TVar } from "./elements/t-var.js";
 import { TNum } from "./elements/t-num.js";
+import { TSlider } from "./elements/t-slider.js";
+import { TSlider2d } from "./elements/t-slider2d.js";
 import { TLet } from "./elements/t-let.js";
 import { TOut } from "./elements/t-out.js";
 import { TChoice } from "./elements/t-choice.js";
@@ -70,6 +72,8 @@ if (typeof window !== "undefined" && window.customElements) {
     "t-scope": TScope,
     "t-var": TVar,
     "t-num": TNum,
+    "t-slider": TSlider,
+    "t-slider2d": TSlider2d,
     "t-let": TLet,
     "t-out": TOut,
     "t-choice": TChoice,

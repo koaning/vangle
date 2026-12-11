@@ -1,6 +1,6 @@
 import { NAME_RE, compile } from "./scope.js";
 import { formatValue } from "./format.js";
-import { active, keyOf } from "./interaction.js";
+import { active, keyOf, hasKey } from "./interaction.js";
 
 // ---------------------------------------------------------------------------
 // TeX markers: \tangle[symbol]{name} and \val[format]{expression}
@@ -90,7 +90,7 @@ export function partsTex(parts, scope, text = (s) => s) {
       const meta = scope.meta(part.name);
       const value = scope.get(part.name);
       const shown =
-        !part.symbol || active.value === keyOf(scope, part.name)
+        !part.symbol || hasKey(active.value, keyOf(scope, part.name))
           ? toTex(value, meta.format, meta.step)
           : part.symbol;
       tex += `\\htmlData{tangle-param=${part.name}}{${shown}}`;

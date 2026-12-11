@@ -24,6 +24,8 @@ export const NAV = [
   ]],
   ["Elements", [
     ["t-num", "<code>&lt;t-num&gt;</code>"],
+    ["t-slider", "<code>&lt;t-slider&gt;</code>"],
+    ["t-slider2d", "<code>&lt;t-slider2d&gt;</code>"],
     ["t-var", "<code>&lt;t-var&gt;</code>"],
     ["t-let", "<code>&lt;t-let&gt;</code>"],
     ["t-out", "<code>&lt;t-out&gt;</code>"],

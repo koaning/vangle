@@ -48,20 +48,21 @@ it stops when the element leaves the page.
 
 ## A slider that sets a variable {#slider}
 
-An element can declare a variable and set it. `<t-slider>` wraps a range input. It's bound to the
-same `speed` as the `<t-num>`, so moving either one moves the other:
+An element can declare a variable and set it. `<t-range>` wraps the browser's own range input
+(vangle has a slider built in, [`<t-slider>`](t-slider.md), but this shows how one is made). It's
+bound to the same `speed` as the `<t-num>`, so moving either one moves the other:
 
 <t-scope class="example" data-show-source="open">
   <p>Driving at <t-num name="speed" format="%d km/h"></t-num>
-    <t-slider name="speed" value="90" min="30" max="130" step="5"></t-slider>
+    <t-range name="speed" value="90" min="30" max="130" step="5"></t-range>
     you cover 100 km in <t-out expr="100 / speed * 60" format="%d minutes"></t-out>.</p>
 </t-scope>
 
 <script type="module" data-show-source="open">
   import { TangleElement } from "../tangle.js";
 
-  // <t-slider name="speed" value="90" min="30" max="130" step="5"></t-slider>
-  customElements.define("t-slider", class extends TangleElement {
+  // <t-range name="speed" value="90" min="30" max="130" step="5"></t-range>
+  customElements.define("t-range", class extends TangleElement {
     connectedCallback() {
       const name = this.getAttribute("name");
       // Reads min, max, step, color, label and format, like <t-var>.

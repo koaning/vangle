@@ -10,20 +10,23 @@ import { decorate, hover, active, syncClasses } from "./interaction.js";
 export const Base = typeof HTMLElement === "undefined" ? class {} : HTMLElement;
 
 const NUMERIC_META = { min: "min", max: "max", step: "step", "pixels-per-step": "pixelsPerStep" };
-const PREVIOUS_TAGS = new Set(["t-num", "t-var", "t-text", "t-select"]);
+const PREVIOUS_TAGS = new Set(["t-num", "t-var", "t-text", "t-select", "t-slider"]);
 
-/** Read declaration attributes into the variable's metadata and set its initial value. */
-export function declare(el, scope, name, initial) {
+/**
+ * Read declaration attributes into the variable's metadata and set its initial value.
+ * With a prefix, the attributes are named with it: "x-" reads x-min, x-max, and so on.
+ */
+export function declare(el, scope, name, initial, prefix = "") {
   const patch = {};
   for (const [attr, key] of Object.entries(NUMERIC_META)) {
-    if (el.hasAttribute(attr)) patch[key] = Number(el.getAttribute(attr));
+    if (el.hasAttribute(prefix + attr)) patch[key] = Number(el.getAttribute(prefix + attr));
   }
   for (const attr of ["color", "label", "format"]) {
-    if (el.hasAttribute(attr)) patch[attr] = el.getAttribute(attr);
+    if (el.hasAttribute(prefix + attr)) patch[attr] = el.getAttribute(prefix + attr);
   }
   // A <t-num>'s format only becomes the variable's default if none is set yet.
   if (el.localName === "t-num" && scope.slot(name).meta.peek().format) delete patch.format;
-  if (PREVIOUS_TAGS.has(el.localName) && el.hasAttribute("previous")) {
+  if (!prefix && PREVIOUS_TAGS.has(el.localName) && el.hasAttribute("previous")) {
     const prev = el.getAttribute("previous");
     if (prev && NAME_RE.test(prev) && prev !== name) scope.trackPrevious(name, prev);
     else console.error(`tangle: <${el.localName}> needs a valid previous="…" (different from name)`, el);
@@ -84,9 +87,12 @@ export class TangleElement extends Base {
     watchers.add(this);
     bumpGraph();
   }
-  /** Declare `name` from this element's min, max, step, color, label and format attributes. */
-  declare(name, initial) {
-    declare(this, this.scope, name, initial);
+  /**
+   * Declare `name` from this element's min, max, step, color, label and format attributes,
+   * or from x-min, x-max and so on with the prefix "x-".
+   */
+  declare(name, initial, prefix = "") {
+    declare(this, this.scope, name, initial, prefix);
   }
   /** Let the reader drag, type or arrow-key `name` on `target`, like a <t-num>. */
   makeDraggable(name, target = this) {

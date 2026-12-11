@@ -3,7 +3,7 @@ import { Formula, scopeOf, evalWith } from "../core/scope.js";
 import { partsTex, toTex } from "../core/tex.js";
 import { formatValue } from "../core/format.js";
 import { loadKatex } from "../core/load.js";
-import { hover, active, keyOf, PARAM, syncClasses, occurrence, decorate, relocate } from "../core/interaction.js";
+import { hover, active, keyOf, hasKey, PARAM, syncClasses, occurrence, decorate, relocate } from "../core/interaction.js";
 import { TangleElement, declareMeta } from "../core/element.js";
 import { formulaDag, cardTex, noteParts, variablesRead } from "../core/formulas.js";
 import { dagReach, rectUnion, landingSide, trackOrder, packRow } from "../core/dag.js";
@@ -397,9 +397,9 @@ export class TFormulaDag extends TangleElement {
 
   /** The name of the variable being dragged or edited, if it's in this scope. */
   activeName(scope) {
-    const key = active.value;
     const prefix = `${scope.id}:`;
-    return key && key.startsWith(prefix) ? key.slice(prefix.length) : null;
+    const key = active.value?.split(" ").find((k) => k.startsWith(prefix));
+    return key ? key.slice(prefix.length) : null;
   }
 
   /** A formula shows its value instead of its symbol while a variable it reads is changing. */
@@ -522,7 +522,7 @@ export class TFormulaDag extends TangleElement {
       syncClasses(el, scope, el.dataset.tangleParam);
     }
     for (const el of this._root.querySelectorAll("[data-tangle-hover]")) {
-      el.classList.toggle("is-hot", key === el.dataset.tangleHover);
+      el.classList.toggle("is-hot", hasKey(key, el.dataset.tangleHover));
     }
     this.applyNoteHover();
   }

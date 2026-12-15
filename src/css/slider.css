@@ -81,15 +81,8 @@ t-slider {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tangle-c) 45%, transparent);
 }
 
-/* Once a gesture is over, or another element changes the variable, the thumb settles
-   onto the value in a moment. While it's gliding or dragged, it follows exactly. */
-:is(t-slider, t-slider2d):not(.is-active) :is(.tangle-slider-thumb, .tangle-pad-thumb) {
-  transition: transform 120ms ease, box-shadow 120ms ease, left 150ms ease, top 150ms ease;
-}
-
-:is(t-slider, t-slider2d):not(.is-active) :is(.tangle-slider-fill, .tangle-pad-across, .tangle-pad-down) {
-  transition: width 150ms ease, left 150ms ease, top 150ms ease;
-}
+/* The thumb's position has no transition: when another element changes the variable,
+   the thumb is there at once. The slider only moves on its own for its own glide. */
 
 @media (prefers-reduced-motion: reduce) {
   :is(t-slider, t-slider2d) * {

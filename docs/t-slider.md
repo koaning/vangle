@@ -1,7 +1,8 @@
 # `<t-slider>`
 
 A slider for a number. When the reader clicks on the track, the thumb glides there instead of
-jumping, and everything that reads the number moves along with it.
+jumping, and everything that reads the number moves along with it. `duration="0"` turns the glide
+off: see [Without the glide](#without-the-glide).
 
 <t-scope class="example">
   <t-tag tag='t-slider name="level" value="2"'>
@@ -64,6 +65,23 @@ the step, so the chart moves on every frame. Either way the slider lands on a mu
 The `<t-num>` next to it has the same `name`, so it's a second handle on the same variable,
 `angle`: either one can change it, and everything else on the page reads it.
 
+## Without the glide {#without-the-glide}
+
+<t-scope class="example" data-show-source="open">
+  <p class="slider-row">Mass
+    <t-slider name="mass" value="40" min="0" max="100" duration="0"></t-slider>
+    <t-num name="mass" format="%d kg"></t-num></p>
+  <p class="slider-readout">Its weight on Earth is <t-out expr="mass * 9.81" format="%.0f N"></t-out>.</p>
+</t-scope>
+
+With `duration="0"`, the slider never moves on its own. A click puts the thumb where you clicked,
+and the variable goes straight to that value without passing through the ones in between, so
+whatever reads it only runs once.
+
+No slider eases toward a value it didn't set itself. When something else changes the variable,
+like the `<t-num>` here, the thumb is already there. That holds with or without `duration`. A
+slider only glides for its own clicks and for Home, End, Page Up and Page Down.
+
 ## Attributes
 
 | Attribute | Default | Description |
@@ -73,7 +91,7 @@ The `<t-num>` next to it has the same `name`, so it's a second handle on the sam
 | `min`, `max` | `0`, `100` | The two ends of the track. They're also the variable's range, as on [`<t-num>`](t-num.md). |
 | `step` | `1` | The value lands on a multiple of it. It's also how far an arrow key moves. |
 | `smooth` | | While the thumb moves, the value takes in-between values too (to a hundredth of a step), so what reads it changes on every frame. A `format` keeps the readouts tidy. |
-| `duration` | `1000` | How long the glide takes, in milliseconds. `0` jumps straight there. |
+| `duration` | `1000` | How long the glide takes, in milliseconds. `0` turns the glide off: a click jumps straight there. |
 | `easing` | `ease-in-out` | The glide's curve: `ease-in-out` (slow to leave and to arrive), `ease-out` (fast to leave, slow to arrive), `ease-in`, `ease`, `linear`, `ease-out-back` (runs a little past the spot and comes back), or any CSS `cubic-bezier(x1, y1, x2, y2)`. |
 | `format` | from `step` | How screen readers hear the value. See [formats](expressions.md#formats). |
 | `color` | accent color | A CSS color, or two (`"#246bce #75a7ff"`) for light and dark mode. Every place the variable appears uses it. |
@@ -98,8 +116,8 @@ does.
 
 - During a glide, everything that reads the variable can run once per frame, about 60 times a
   second (with `smooth`, it does). A chart that's slow to draw can stutter. If it does, leave out
-  `smooth` or use a larger `step` to give it fewer values to draw, or set `duration="0"` to turn
-  the glide off.
+  `smooth` or use a larger `step` to give it fewer values to draw, or turn the glide off with
+  `duration="0"` (see [Without the glide](#without-the-glide)).
 - Readers who've asked their system for less motion (`prefers-reduced-motion`) get no glide.
 - The slider is `12em` wide and as tall as a line of text. Set its `width` in CSS to change it.
   Nothing about its size depends on the value, so it never moves the text around it.

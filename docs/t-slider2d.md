@@ -2,6 +2,7 @@
 
 A square pad that sets two numbers at once: one from left to right, one from bottom to top. Like
 [`<t-slider>`](t-slider.md), a click glides the thumb there, and the page moves along with it.
+`duration="0"` turns the glide off: see [Without the glide](#without-the-glide).
 
 <t-scope class="example">
   <t-tag tag='t-slider2d x="a" y="b" x-value="2" y-value="3"'>
@@ -63,6 +64,18 @@ bottom-to-top position in `b`. The readout below reads both.
 Here the pad sets `vx` and `vy`, the ball's speed across and up. The `<t-num>`s in the sentence
 show the same two variables, and dragging them moves the pad's thumb too.
 
+## Without the glide {#without-the-glide}
+
+<t-scope class="example" data-show-source="open">
+  <t-slider2d x="w" y="h" x-value="6" y-value="4" x-min="1" x-max="10" y-min="1" y-max="10" width="140" duration="0"></t-slider2d>
+  <p class="pad-readout">A <t-num name="w" format="%d m"></t-num> by <t-num name="h" format="%d m"></t-num>
+    room has <t-out expr="w * h" format="%d m²"></t-out> of floor.</p>
+</t-scope>
+
+With `duration="0"`, a click puts the thumb where you clicked, and both variables go straight to
+their new values. When something else changes them, like the `<t-num>`s here, the thumb is
+already there, with or without `duration`.
+
 ## Attributes
 
 | Attribute | Default | Description |
@@ -74,7 +87,7 @@ show the same two variables, and dragging them moves the pad's thumb too.
 | `smooth` | | While the thumb moves, both values take in-between values too (to a hundredth of a step), so what reads them changes on every frame, as on [`<t-slider>`](t-slider.md). |
 | `x-format`, `y-format` | from the step | How screen readers hear the values. See [formats](expressions.md#formats). |
 | `x-label`, `y-label` | the names | What screen readers call each variable. |
-| `duration` | `1000` | How long the glide takes, in milliseconds. `0` jumps straight there. |
+| `duration` | `1000` | How long the glide takes, in milliseconds. `0` turns the glide off: a click jumps straight there. |
 | `easing` | `ease-in-out` | The glide's curve, as on [`<t-slider>`](t-slider.md): `ease-in-out`, `ease-out`, `ease-in`, `ease`, `linear`, `ease-out-back`, or a CSS `cubic-bezier(…)`. |
 | `width`, `height` | `200` | The pad's size, in pixels or any CSS length. Without a `height`, it's square. |
 | `color` | accent color | A CSS color, or two (`"#246bce #75a7ff"`) for light and dark mode, for the thumb and the lines. |
@@ -99,7 +112,7 @@ Hovering the pad highlights every other place either variable appears.
 
 - With `smooth`, both variables change on every frame of a glide, so what reads them runs about
   60 times a second. A chart that's slow to draw can stutter. If it does, leave out `smooth`, or
-  set `duration="0"` to turn the glide off.
+  turn the glide off with `duration="0"` (see [Without the glide](#without-the-glide)).
 - Readers who've asked their system for less motion (`prefers-reduced-motion`) get no glide.
 - `max-width: 100%` keeps the pad inside a narrow column. Nothing about its size depends on the
   values.

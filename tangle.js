@@ -5524,7 +5524,7 @@ class SliderElement extends TangleElement {
     active.value = this._keys;
   }
 
-  /** The gesture is over: keep the values, and settle the thumb on them. */
+  /** The gesture is over: keep the values, and put the thumb on them. */
   finish() {
     if (!this._gesture) return;
     this._gesture = false;

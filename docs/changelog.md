@@ -15,6 +15,8 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
   `easing` picks the curve: `ease-out`, `linear`, `ease-out-back` (a little past the spot and back),
   any CSS `cubic-bezier(…)`, and others. With `smooth`, the values on the way are finer than the
   step, so a chart moves on every frame instead of in steps, and the slider still lands on a step.
+  The slider only glides for its own clicks: when another element changes the variable, the
+  thumb is there at once, and `duration="0"` turns off all motion.
 - [`<t-slider2d>`](t-slider2d.md): a square pad that sets two variables at once, `x` from left to
   right and `y` from bottom to top, and glides like `<t-slider>`.
 - `scrub` on [`<t-codecell>`](t-codecell.md): the reader drags a number in the code sideways to

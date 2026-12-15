@@ -1,6 +1,19 @@
+# /// script
+# requires-python = ">=3.15"
+# dependencies = [
+#     "altair==6.4.0",
+#     "marimo>=0.26.1",
+#     "numpy==2.5.5",
+#     "vangle",
+# ]
+#
+# [tool.uv.sources]
+# vangle = { path = ".", editable = true }
+# ///
+
 import marimo
 
-__generated_with = "0.26.0"
+__generated_with = "0.26.1"
 app = marimo.App(width="medium")
 
 
@@ -121,6 +134,105 @@ def _(alt, clock, line, mo, np, python_seen):
         line(f"In the last 5 s the page updated <b>{len(clock.page_log)}</b> times, and Python reran "
              f"<b>{len(python_seen['log'])}</b> times (<b>{python_seen['runs']}</b> in all)."),
         line(f"Python reran every <b>{_gap}</b> or so (the median gap)."),
+        _chart,
+    ])
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## A glide: the page and Python, side by side
+
+    Click anywhere on the slider's track. The thumb glides there over a second and a half, and
+    `angle` passes through every value on the way. Both charts draw the same arc: a ball thrown at
+    20 m/s, without air. The first is a `<t-obsplot>` in the page, which redraws on every frame of
+    the glide. The second is Altair, drawn by Python, which hears the angle at most every
+    `throttle_ms`.
+
+    Each page has its own `throttle_ms`, and the slider below sets this page's, not the clock's. At
+    500, Python hears the angle three or four times in a glide, and its arc jumps. At 0, it hears
+    every value it can, and since one arc is quick to send and draw, it keeps up.
+    """)
+
+
+@app.cell
+def _(mo, vangle):
+    _glide_page = vangle.Page(
+        """
+    <p style="display: flex; align-items: center; gap: 0.6em">Launch angle
+      <t-slider name="angle" value="20" min="5" max="85" duration="1500" smooth></t-slider>
+      <t-num name="angle" format="%d°"></t-num></p>
+
+    <t-let name="rad" expr="angle * Math.PI / 180"></t-let>
+    <t-let name="flight" expr="2 * 20 * Math.sin(rad) / 9.81"></t-let>
+
+    <t-obsplot>
+      <script type="text/plain">
+      {
+        width: 560,
+        height: 220,
+        x: { domain: [0, 42], label: "distance (m)" },
+        y: { domain: [0, 21], label: "height (m)" },
+        marks: [
+          Plot.ruleY([0]),
+          Plot.line(d3.range(0, 1.0001, 0.01), {
+            x: (s) => 20 * Math.cos(rad) * s * flight,
+            y: (s) => 20 * Math.sin(rad) * s * flight - 9.81 * (s * flight) ** 2 / 2,
+            stroke: "var(--tangle-accent)",
+            strokeWidth: 2
+          })
+        ]
+      }
+      </script>
+    </t-obsplot>
+
+    <script>
+      // Counts the values of angle the page drew: one per frame while it glides.
+      let frames = 0;
+      scope.effect((s) => {
+        s.get("angle");
+        s.set("frames", ++frames);
+      });
+    </script>
+    """,
+        expose=["angle", "frames"],
+    )
+    glide = mo.ui.anywidget(_glide_page)
+    # A global name, so marimo keeps the slider alive and calls on_change.
+    glide_throttle = mo.ui.slider(
+        0, 500, step=10, value=50, label="throttle_ms", show_value=True,
+        on_change=lambda v: setattr(_glide_page, "throttle_ms", v),
+    )
+    mo.vstack([glide_throttle, glide])
+    return (glide,)
+
+
+@app.cell
+def _():
+    # How many times the cell below has drawn its chart.
+    glide_seen = {"runs": 0}
+    return (glide_seen,)
+
+
+@app.cell
+def _(alt, glide, glide_seen, line, mo, np):
+    mo.stop(glide.angle is None)
+    glide_seen["runs"] += 1
+    _th = np.radians(glide.angle)
+    _t = np.linspace(0, 2 * 20 * np.sin(_th) / 9.81, 101)
+    _rows = [dict(x=x, y=y) for x, y in zip(20 * np.cos(_th) * _t, 20 * np.sin(_th) * _t - 9.81 * _t**2 / 2)]
+    _chart = (
+        alt.Chart(alt.Data(values=_rows))
+        .mark_line(strokeWidth=2, color="#246bce")
+        .encode(
+            x=alt.X("x:Q", title="distance (m)", scale=alt.Scale(domain=[0, 42], nice=False)),
+            y=alt.Y("y:Q", title="height (m)", scale=alt.Scale(domain=[0, 21], nice=False)),
+        )
+        .properties(width=560, height=220)
+    )
+    mo.vstack([
+        line(f"The page has drawn the arc <b>{glide.frames}</b> times, and Python "
+             f"<b>{glide_seen['runs']}</b> times. Python's is at <b>{glide.angle:.0f}°</b>."),
         _chart,
     ])
 
@@ -259,9 +371,12 @@ def _(drag, fly, line, mo, np, throw):
     def _use_best(_):
         throw.theta = _best
 
+    # A global name, not just a spot in the vstack: marimo holds UI elements weakly, and
+    # ignores clicks on one that nothing else keeps alive.
+    best_button = mo.ui.button(label=f"Throw it at {_best}°", on_click=_use_best)
     mo.vstack([
         line(f"With air, the angle that goes furthest is <b>{_best}°</b>, not 45°."),
-        mo.ui.button(label=f"Throw it at {_best}°", on_click=_use_best),
+        best_button,
     ])
 
 
@@ -274,6 +389,12 @@ def _(mo):
     stores it as an array of 1,001 positions. Python gets the array and measures it like lab data,
     to check the formulas.
 
+    Both charts draw those 1,001 positions. The first is a `<t-obsplot>` in the page, with the decay
+    the formulas predict, and it redraws as you drag. The second is Altair, with the decay Python
+    measured. Before it changes, the whole array has to reach Python, two cells rerun and Altair
+    draws about 1,200 points. The slider sets this page's `throttle_ms`: compare the two charts at 0
+    and at 500.
+
     In a widget, a page script gets two names: `scope`, the page's variables (`scope.get`,
     `scope.set`, `scope.define`), and `root`, the element that holds the page. It can't `import`.
     """)
@@ -281,9 +402,8 @@ def _(mo):
 
 @app.cell
 def _(mo, vangle):
-    spring = mo.ui.anywidget(
-        vangle.Page(
-            r"""
+    _spring_page = vangle.Page(
+        r"""
     A <t-num name="m" min="0.2" max="2" step="0.1" format="%.1f kg">0.5</t-num> mass hangs on a spring
     of stiffness <t-num name="k" min="5" max="50" format="%d N/m">20</t-num>, with damping
     <t-num name="c" min="0.05" max="1.5" step="0.05" format="%.2f N·s/m">0.3</t-num>. Pull it down
@@ -305,6 +425,28 @@ def _(mo, vangle):
       </script>
     </t-formula-dag>
 
+    <t-obsplot>
+      <script type="text/plain">
+      {
+        width: 560,
+        height: 220,
+        x: { domain: [0, 10], label: "time (s)" },
+        y: { domain: [-20, 20], label: "position (cm)" },
+        marks: [
+          // The decay the formulas predict, above and below: x0·exp(-σt).
+          ...[1, -1].map((side) => Plot.line(d3.range(0, 10.001, 0.1), {
+            x: (t) => t,
+            y: (t) => side * x0 * Math.exp(-sigma * t),
+            stroke: "#9a948b",
+            strokeDasharray: "5,4",
+            strokeWidth: 2
+          })),
+          Plot.line(samples, { x: (d, i) => i / 100, y: (d) => d, stroke: "var(--tangle-accent)", strokeWidth: 2 })
+        ]
+      }
+      </script>
+    </t-obsplot>
+
     <script>
       // A recording of the mass's position in cm, 100 samples a second for 10 s.
       // It steps Newton's law, m x'' = -k x - c x', rather than using the formulas.
@@ -321,10 +463,15 @@ def _(mo, vangle):
       });
     </script>
     """,
-            expose=["m", "k", "c", "x0", "T", "sigma", "zeta", "samples"],
-        )
+        expose=["m", "k", "c", "x0", "T", "sigma", "zeta", "samples"],
     )
-    spring
+    spring = mo.ui.anywidget(_spring_page)
+    # A global name, so marimo keeps the slider alive and calls on_change.
+    spring_throttle = mo.ui.slider(
+        0, 500, step=10, value=50, label="throttle_ms", show_value=True,
+        on_change=lambda v: setattr(_spring_page, "throttle_ms", v),
+    )
+    mo.vstack([spring_throttle, spring])
     return (spring,)
 
 

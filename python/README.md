@@ -23,4 +23,7 @@ A `<script>` in the Markdown runs once the page is rendered, with two names defi
 widget's variables (`scope.get`, `scope.set`, `scope.define`), and `root`, the element holding the
 page. It can't `import`. Anything it puts in an exposed variable reaches Python, arrays included.
 
-The demo, which shows all of this, is one notebook: `uv run --group dev marimo edit demo.py`.
+The demo, which shows all of this, is one notebook. Run `make notebook` in the repository root: it
+builds the widget's JavaScript and opens `demo.py` in a marimo sandbox. The sandbox gets its
+packages from the top of `demo.py`, which installs vangle from this folder, so
+`uvx marimo edit --sandbox demo.py` works too once the widget is built.

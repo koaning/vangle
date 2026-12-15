@@ -32,7 +32,8 @@ The source is in `src/`: the core in `src/core/`, one file per element in `src/e
 and the styles in `src/css/`. `make build` bundles it into `tangle.js` and `tangle.css`,
 which are committed because they're what pages load, and rebuilds the docs. `make test`
 fails if the bundles are out of date. `make dev` serves the docs at http://localhost:8000
-and rebuilds and reloads when anything changes.
+and rebuilds and reloads when anything changes. `make notebook` opens the Python package's
+demo notebook (`python/demo.py`) in marimo, with everything it needs installed.
 
 The version is written in one place, `package.json`. Each pull request adds a line to
 `docs/changelog.md` under "Unreleased". To release, bump the version in `package.json` in a commit on

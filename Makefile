@@ -1,4 +1,4 @@
-.PHONY: all build docs site test serve dev pr release
+.PHONY: all build docs site test serve dev notebook pr release
 
 # Rebuild everything and run the tests.
 all: build test
@@ -34,6 +34,13 @@ serve:
 # and reload open pages on any change.
 dev:
 	PORT=$(PORT) node site/serve.js
+
+# Open the notebook demo (python/demo.py) in marimo, in a sandbox that uv builds from the
+# dependencies at the top of demo.py. They include vangle from python/, installed editable, so it
+# uses the widget files this builds first. --watch reloads the notebook when demo.py changes.
+notebook:
+	node site/widget.js
+	uvx marimo -y edit --sandbox --watch python/demo.py
 
 # Release the version in package.json: bump it there in a commit on main, then run
 # this with origin/main checked out. It dates the "Unreleased" notes in docs/changelog.md, tags v<version>, pushes,

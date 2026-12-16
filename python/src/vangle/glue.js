@@ -1,4 +1,4 @@
-// The anywidget side of vangle.Page. site/widget.js bundles this file after
+// The anywidget side of vangle.VangleWidget. site/widget.js bundles this file after
 // tangle.js and the Markdown converter (blocks), so those names are in scope.
 //
 // The widget renders its Markdown inside its own <t-scope>, then syncs each
@@ -85,7 +85,7 @@ function mount(model, el) {
   const isFormula = (name) => scope.slots.get(name)?.def.peek()?.constructor?.name === "Formula";
 
   // Values Python already holds win over the page's starting values, so a second
-  // view of the same widget, or Page(..., w=10), shows them.
+  // view of the same widget, or VangleWidget(..., w=10), shows them.
   for (const name of names) {
     const v = model.get(name);
     if (v === null || v === undefined) continue;

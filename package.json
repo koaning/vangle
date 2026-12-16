@@ -1,6 +1,6 @@
 {
   "name": "vangle",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Reactive documents for static HTML, after Bret Victor's Tangle, with KaTeX support.",
   "type": "module",
   "main": "tangle.js",

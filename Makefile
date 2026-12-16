@@ -1,4 +1,4 @@
-.PHONY: all build docs site test serve dev notebook pr release
+.PHONY: all build docs site test serve dev notebook pr release wheel pypi
 
 # Rebuild everything and run the tests.
 all: build test
@@ -44,9 +44,29 @@ notebook:
 
 # Release the version in package.json: bump it there in a commit on main, then run
 # this with origin/main checked out. It dates the "Unreleased" notes in docs/changelog.md, tags v<version>, pushes,
-# and makes a GitHub release. See site/release.js.
+# and makes a GitHub release. See site/release.js. Then `make pypi` uploads the Python package.
 release:
 	node site/release.js
+
+# Build the Python package's wheel in python/dist/, after the JavaScript tests, and run the
+# Python tests (python/tests/) against that wheel, installed on its own, so they fail if
+# it's missing the widget's files. The version comes from package.json. No sdist: it
+# couldn't find package.json, and the wheel works everywhere.
+wheel: build test
+	rm -rf python/dist
+	cd python && uv build --wheel
+	cd python && uv run --isolated --no-project --with dist/vangle-*.whl --with pytest pytest -q tests
+
+# Upload the wheel to PyPI. Run it by hand after `make release`, with the release's tag
+# checked out: it stops if the checkout isn't clean, isn't at tag v<version>, or PyPI has
+# that version already. uv asks for a token unless UV_PUBLISH_TOKEN is set.
+pypi:
+	@v=$$(node -p 'require("./package.json").version'); \
+	test -z "$$(git status --porcelain)" || { git status --short; echo "Uncommitted changes: commit or drop them first."; exit 1; }; \
+	git tag --points-at HEAD | grep -qx "v$$v" || { echo "HEAD isn't tagged v$$v. Run make release first, then check out v$$v."; exit 1; }; \
+	! curl -sf -o /dev/null "https://pypi.org/pypi/vangle/$$v/json" || { echo "vangle $$v is on PyPI already."; exit 1; }
+	$(MAKE) wheel
+	uv publish python/dist/vangle-*.whl
 
 # Test, then push the current branch and open a pull request against main,
 # filled in from the commits. Commit your work first.

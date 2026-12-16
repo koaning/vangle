@@ -5,3 +5,4 @@ python/src/vangle/static/
 __pycache__/
 .venv/
 __marimo__/
+python/dist/

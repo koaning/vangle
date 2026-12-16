@@ -11,6 +11,8 @@
 // 3. commits that, tags it v<version>, and pushes both;
 // 4. makes a GitHub release with the notes, and clears jsDelivr's cache of the
 //    unversioned URLs, which serve the newest tag.
+// The Python package goes to PyPI by hand afterwards, with `make pypi`, from the
+// same checkout: HEAD is at the new tag then.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -106,7 +108,7 @@ function release() {
       console.error(`Couldn't clear jsDelivr's cache of ${file}; it updates within a day anyway.`);
     }
   }
-  console.log(`Released ${tag}.`);
+  console.log(`Released ${tag}. Run make pypi now to put the Python package on PyPI too.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) release();

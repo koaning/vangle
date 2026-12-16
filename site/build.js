@@ -23,6 +23,7 @@ export const NAV = [
     ["charts", "Updating a chart", "Drawing your own chart, on SVG or a canvas or with a library, from the variables."],
     ["custom-elements", "Your own elements"],
     ["blogging", "Using it on a blog"],
+    ["notebooks", "In a notebook", "Install vangle from PyPI and use it in marimo, with the page variables as Python attributes."],
     ["internals", "How it works inside", "Variables, recorded reads and batched redraws, shown live."],
   ]],
   ["Elements", [

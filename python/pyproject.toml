@@ -1,19 +1,44 @@
 [project]
 name = "vangle"
-version = "0.1.0"
-description = "Explorable explanations from vangle Markdown, as a notebook widget"
+# The version is written only in ../package.json; see [tool.hatch.version].
+dynamic = ["version"]
+description = "Explorable explanations in notebooks: vangle Markdown as an anywidget, whose page variables are Python attributes"
 readme = "README.md"
+license = "MIT"
+authors = [{ name = "Vincent D. Warmerdam" }]
 requires-python = ">=3.10"
 dependencies = ["anywidget>=0.9"]
+keywords = ["anywidget", "marimo", "jupyter", "widget", "explorable explanations", "tangle"]
+classifiers = [
+    "Framework :: Jupyter",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: JavaScript",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+
+[project.urls]
+Homepage = "https://koaning.github.io/vangle/"
+Documentation = "https://koaning.github.io/vangle/docs/notebooks.html"
+Source = "https://github.com/koaning/vangle"
+Changelog = "https://koaning.github.io/vangle/docs/changelog.html"
 
 [dependency-groups]
 dev = ["pytest", "marimo", "numpy", "altair"]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "../package.json"
+pattern = '"version":\s*"(?P<version>[^"]+)"'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vangle"]
 # Built by `make build`, so gitignored; ship them anyway.
 artifacts = ["src/vangle/static/*"]
+# Bundled into static/widget.js, so it needn't ship on its own.
+exclude = ["src/vangle/glue.js"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"../LICENSE" = "vangle/LICENSE"

@@ -57,14 +57,11 @@ wheel: build test
 	cd python && uv build --wheel
 	cd python && uv run --isolated --no-project --with dist/vangle-*.whl --with pytest pytest -q tests
 
-# Upload the wheel to PyPI. Run it by hand after `make release`, with the release's tag
-# checked out: it stops if the checkout isn't clean, isn't at tag v<version>, or PyPI has
-# that version already. uv asks for a token unless UV_PUBLISH_TOKEN is set.
+# Build and test the wheel of what's checked out, and upload it to PyPI. It stops if PyPI has
+# the version in package.json already. uv asks for a token unless UV_PUBLISH_TOKEN is set.
 pypi:
 	@v=$$(node -p 'require("./package.json").version'); \
-	test -z "$$(git status --porcelain)" || { git status --short; echo "Uncommitted changes: commit or drop them first."; exit 1; }; \
-	git tag --points-at HEAD | grep -qx "v$$v" || { echo "HEAD isn't tagged v$$v. Run make release first, then check out v$$v."; exit 1; }; \
-	! curl -sf -o /dev/null "https://pypi.org/pypi/vangle/$$v/json" || { echo "vangle $$v is on PyPI already."; exit 1; }
+	! curl -sf -o /dev/null "https://pypi.org/pypi/vangle/$$v/json" || { echo "vangle $$v is on PyPI already: bump the version in package.json."; exit 1; }
 	$(MAKE) wheel
 	uv publish python/dist/vangle-*.whl
 

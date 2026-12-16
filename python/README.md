@@ -37,4 +37,4 @@ The widget's JavaScript is built from the repository's `src/` by `make build`, w
 - `make notebook` builds it and opens [`demo.py`](https://github.com/koaning/vangle/blob/main/python/demo.py),
   which shows all of the above, in a marimo sandbox that installs vangle from this folder.
 - `make wheel` builds the wheel in `dist/` and runs `tests/` against it.
-- `make pypi` uploads it, by hand, after `make release`. The version comes from `package.json`.
+- `make pypi` builds and tests it, and uploads it to PyPI. The version comes from `package.json`.

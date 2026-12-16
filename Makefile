@@ -1,4 +1,4 @@
-.PHONY: all build docs site test serve dev notebook pr release
+.PHONY: all build docs site test serve dev notebook pr release wheel pypi
 
 # Rebuild everything and run the tests.
 all: build test
@@ -44,9 +44,25 @@ notebook:
 
 # Release the version in package.json: bump it there in a commit on main, then run
 # this with origin/main checked out. It dates the "Unreleased" notes in docs/changelog.md, tags v<version>, pushes,
-# and makes a GitHub release. See site/release.js.
+# and makes a GitHub release. See site/release.js. Then `make pypi` uploads the Python package.
 release:
 	node site/release.js
+
+# Build the Python package's wheel in python/dist/, after the JavaScript tests, and run the
+# Python tests (python/tests/) against that wheel, installed on its own, so they fail if
+# it's missing the widget's files. The version comes from package.json. No sdist: it
+# couldn't find package.json, and the wheel works everywhere.
+wheel: build test
+	rm -rf python/dist
+	cd python && uv build --wheel
+	cd python && uv run --isolated --no-project --with dist/vangle-*.whl --with pytest pytest -q tests
+
+# Build and test the wheel of what's checked out, check that its version is the one in
+# package.json, and upload it to PyPI. uv asks for a token unless UV_PUBLISH_TOKEN is set.
+pypi: wheel
+	@v=$$(node -p 'require("./package.json").version'); \
+	test -f "python/dist/vangle-$$v-py3-none-any.whl" || { ls python/dist; echo "The wheel isn't version $$v, the one in package.json."; exit 1; }; \
+	uv publish "python/dist/vangle-$$v-py3-none-any.whl"
 
 # Test, then push the current branch and open a pull request against main,
 # filled in from the commits. Commit your work first.

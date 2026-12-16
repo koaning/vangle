@@ -22,7 +22,7 @@ def _():
     import marimo as mo
     import numpy as np
     import altair as alt
-    import vangle
+    from vangle import VangleWidget
 
     def line(html):
         """One line that never wraps, so a changing readout can't move what's below it."""
@@ -31,7 +31,7 @@ def _():
             f' font-variant-numeric: tabular-nums">{html}</div>'
         )
 
-    return alt, line, mo, np, vangle
+    return VangleWidget, alt, line, mo, np
 
 
 @app.cell(hide_code=True)
@@ -39,12 +39,12 @@ def _(mo):
     mo.md(r"""
     # vangle in a notebook
 
-    `vangle.Page` renders vangle Markdown as a widget. In the Markdown, `name="w"` puts an element's
+    `VangleWidget` renders vangle Markdown as a widget. In the Markdown, `name="w"` puts an element's
     value in a page variable `w`, which other elements on the page read. Listing it in `expose` also
     makes it a trait, so the notebook can read it and set it:
 
     ```python
-    page = mo.ui.anywidget(vangle.Page('<t-num name="w">4</t-num> m', expose=["w"]))
+    page = mo.ui.anywidget(VangleWidget('<t-num name="w">4</t-num> m', expose=["w"]))
     page.w        # 4, and cells that read it rerun as the reader drags
     page.w = 10   # moves the number on the page
     ```
@@ -70,8 +70,8 @@ def _(mo):
 
 
 @app.cell
-def _(mo, vangle):
-    _page = vangle.Page(
+def _(VangleWidget, mo):
+    _page = VangleWidget(
         """
     <t-num name="n" min="0" max="1000" pixels-per-step="1">500</t-num>, and the page has updated
     <t-out expr="page_count" format="%d"></t-out> times.
@@ -156,8 +156,8 @@ def _(mo):
 
 
 @app.cell
-def _(mo, vangle):
-    _glide_page = vangle.Page(
+def _(VangleWidget, mo):
+    _glide_page = VangleWidget(
         """
     <p style="display: flex; align-items: center; gap: 0.6em">Launch angle
       <t-slider name="angle" value="20" min="5" max="85" duration="1500" smooth></t-slider>
@@ -249,9 +249,9 @@ def _(mo):
 
 
 @app.cell
-def _(mo, vangle):
+def _(VangleWidget, mo):
     throw = mo.ui.anywidget(
-        vangle.Page(
+        VangleWidget(
             """
     Throw a <t-choice name="ball" options="golf ball, baseball, ping-pong ball, shot put">golf ball</t-choice>
     at <t-num name="v" min="5" max="80" format="%d m/s">40</t-num>, launched
@@ -401,8 +401,8 @@ def _(mo):
 
 
 @app.cell
-def _(mo, vangle):
-    _spring_page = vangle.Page(
+def _(VangleWidget, mo):
+    _spring_page = VangleWidget(
         r"""
     A <t-num name="m" min="0.2" max="2" step="0.1" format="%.1f kg">0.5</t-num> mass hangs on a spring
     of stiffness <t-num name="k" min="5" max="50" format="%d N/m">20</t-num>, with damping

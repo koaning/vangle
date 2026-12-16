@@ -1,4 +1,4 @@
-// tangle.js 0.3.0: reactive documents for static HTML, after Bret Victor's Tangle.
+// tangle.js 0.4.0: reactive documents for static HTML, after Bret Victor's Tangle.
 //
 // Drop-in usage:
 //   <link rel="stylesheet" href="tangle.css">
@@ -11827,4 +11827,4 @@ if (typeof window !== "undefined" && window.customElements) {
 }
 
 // The version of this file, from package.json.
-export const version = "0.3.0";
+export const version = "0.4.0";

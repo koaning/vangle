@@ -265,6 +265,9 @@ Add two lines to your page's `<head>`, or to your blog's layout:
 
 That's the whole setup. KaTeX, Vega and the other heavy libraries load only on pages that use them.
 
+In a notebook, `pip install vangle` gives you the same elements in marimo, and their variables in
+Python: see [In a notebook](docs/notebooks.md).
+
 </section>
 
 <section class="agents">

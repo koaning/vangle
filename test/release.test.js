@@ -69,3 +69,10 @@ test("the changelog has an Unreleased section, and its links point at pages that
   assert.doesNotThrow(() => unreleasedNotes(log));
   for (const [, page] of log.matchAll(/\]\(([\w-]+)\.md/g)) assert.ok(read(`docs/${page}.md`), page);
 });
+
+test("the Python package takes its version from package.json, not one of its own", () => {
+  const pyproject = read("python/pyproject.toml");
+  assert.match(pyproject, /^dynamic = \["version"\]$/m);
+  assert.doesNotMatch(pyproject, /^version\s*=/m);
+  assert.match(pyproject, /^\[tool\.hatch\.version\]\npath = "\.\.\/package\.json"$/m);
+});

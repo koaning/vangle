@@ -8,6 +8,9 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ### Added
 
+- vangle is on PyPI: `pip install vangle`, then `from vangle import VangleWidget` puts vangle
+  Markdown in a marimo notebook, and the page variables in `expose` become Python attributes. The
+  new [In a notebook](notebooks.md) page shows how, with a live example.
 - [`<t-slider>`](t-slider.md): a slider for a number. A click on the track doesn't jump the
   thumb there. It glides there with an ease-in-out, and the variable passes through every value on
   the way, so readouts and charts sweep along with it. `duration` sets how long that takes (1000 ms
@@ -29,6 +32,8 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 - The docs have a new front page, and an [overview](index.md) that shows every page as a card
   with a one-line summary. Getting started moved to [getting-started.md](getting-started.md), so
   update links that pointed at `docs/index.html` for the tutorial.
+- The notebook widget `vangle.Page` is now `vangle.VangleWidget`. Replace `vangle.Page(...)` with
+  `VangleWidget(...)`, imported with `from vangle import VangleWidget`. Its arguments are the same.
 - `<t-slider>` is now a built-in element. A page that defines its own `<t-slider>`, as the
   [Your own elements](custom-elements.md#slider) example used to, gets an error when it does so
   after loading vangle. Rename yours (the example now calls it `<t-range>`) or use the built-in.

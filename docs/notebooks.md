@@ -37,8 +37,10 @@ pip install vangle
 ```
 
 or `uv add vangle`. It needs Python 3.10 or newer, and brings anywidget with it. The widget ships
-with its own copy of vangle's JavaScript and styles, so it doesn't load anything from the web,
-except KaTeX for formulas and the libraries that the chart elements load, as on any page.
+with its own copy of vangle's JavaScript and styles, so it works offline. A few elements load a
+library from a CDN when the Markdown uses them, as on any page: KaTeX for `<t-math>` and
+`<t-formula-dag>`, Vega, Plot, d3 and JSXGraph for the charts and graphs, and CodeMirror for
+`<t-codecell>`.
 
 ## In marimo {#marimo}
 

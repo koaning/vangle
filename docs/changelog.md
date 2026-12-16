@@ -6,6 +6,8 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-16
+
 ### Added
 
 - vangle is on PyPI: `pip install vangle`, then `from vangle import VangleWidget` puts vangle

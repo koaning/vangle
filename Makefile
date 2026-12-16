@@ -57,13 +57,12 @@ wheel: build test
 	cd python && uv build --wheel
 	cd python && uv run --isolated --no-project --with dist/vangle-*.whl --with pytest pytest -q tests
 
-# Build and test the wheel of what's checked out, and upload it to PyPI. It stops if PyPI has
-# the version in package.json already. uv asks for a token unless UV_PUBLISH_TOKEN is set.
-pypi:
+# Build and test the wheel of what's checked out, check that its version is the one in
+# package.json, and upload it to PyPI. uv asks for a token unless UV_PUBLISH_TOKEN is set.
+pypi: wheel
 	@v=$$(node -p 'require("./package.json").version'); \
-	! curl -sf -o /dev/null "https://pypi.org/pypi/vangle/$$v/json" || { echo "vangle $$v is on PyPI already: bump the version in package.json."; exit 1; }
-	$(MAKE) wheel
-	uv publish python/dist/vangle-*.whl
+	test -f "python/dist/vangle-$$v-py3-none-any.whl" || { ls python/dist; echo "The wheel isn't version $$v, the one in package.json."; exit 1; }; \
+	uv publish "python/dist/vangle-$$v-py3-none-any.whl"
 
 # Test, then push the current branch and open a pull request against main,
 # filled in from the commits. Commit your work first.

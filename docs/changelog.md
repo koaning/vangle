@@ -26,6 +26,9 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ### Changed
 
+- The docs have a new front page, and an [overview](index.md) that shows every page as a card
+  with a one-line summary. Getting started moved to [getting-started.md](getting-started.md), so
+  update links that pointed at `docs/index.html` for the tutorial.
 - `<t-slider>` is now a built-in element. A page that defines its own `<t-slider>`, as the
   [Your own elements](custom-elements.md#slider) example used to, gets an error when it does so
   after loading vangle. Rename yours (the example now calls it `<t-range>`) or use the built-in.

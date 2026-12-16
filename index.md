@@ -1,54 +1,85 @@
-<nav class="topbar">
-  <a href="docs/index.html">Docs</a>
-  <a href="https://github.com/koaning/vangle">GitHub</a>
-  <button class="theme-toggle" type="button" data-theme-toggle aria-label="Dark mode"></button>
-</nav>
+<section class="hero">
+<h1>Drag a number.<br> The page follows.</h1>
+<p class="hero-live">Throw a ball at <t-num name="v" min="1" max="35">30</t-num> m/s, <t-num name="angle" min="0" max="60">50</t-num>° up, and without air it lands <t-out class="range" expr="v ** 2 * Math.sin(angle * Math.PI / 90) / 9.81" format="%.1f">90.3</t-out> m away.</p>
+<svg class="throw" viewBox="0 0 640 280" role="img" aria-label="The ball's path through the air, from where it's thrown to where it lands"><g class="ticks"></g><line class="ground" x1="20" x2="620" y1="250" y2="250"></line><path class="path"></path><g class="apex"><line></line><text></text></g><circle class="landing" r="5"></circle><circle class="ball" r="7" cx="20" cy="250"></circle></svg>
+<div class="buttons"><a class="button primary" href="docs/getting-started.html">Get started</a> <a class="button" href="docs/index.html#gallery">Browse the gallery</a></div>
+</section>
 
-# vangle: reactive documents with formulas
+<script type="module">
+  import { scopeOf } from "./tangle.js";
 
-A modern take on Bret Victor's [Tangle](https://worrydream.com/Tangle/). You write HTML with a
-few custom elements, readers drag the numbers in it, and everything that depends on them
-updates, KaTeX formulas included. One ES module, no dependencies, no build step.
+  // The hero's chart: the ball's path for the speed and angle in the sentence above it. Both
+  // axes use the same scale, so 45° looks like 45°, and they're fixed, so nothing resizes:
+  // 125 m across and 47 m up fit the farthest throw (35 m/s at 45°) and the highest (at 60°).
+  const svg = document.querySelector(".hero .throw");
+  const g = 9.81;
+  const scale = 600 / 125; // pixels per metre
+  const X = (x) => 20 + x * scale;
+  const Y = (y) => 250 - y * scale;
+  svg.querySelector(".ticks").innerHTML = [0, 25, 50, 75, 100, 125]
+    .map((m) => `<line x1="${X(m)}" x2="${X(m)}" y1="250" y2="256"/><text x="${X(m)}" y="272">${m} m</text>`)
+    .join("");
 
-This project is *reactive*. In short, that means that a change doesn't redraw the whole page. Each variable remembers which variables it read, and
-only the ones that read a changed variable run again. Here, `count` adds one to a counter every
-time a variable runs. See [What recomputes](docs/gallery-recompute.md) for how it's built.
-
-<t-scope id="recompute" data-show-source>
-  <t-let name="sum" expr="count('sum', a + b)"></t-let>
-  <t-let name="product" expr="count('product', sum * c)"></t-let>
-  <p><t-num name="a" min="0" max="10">1</t-num> + <t-num name="b" min="0" max="10">2</t-num>
-    = <t-out expr="sum"></t-out>, ran <t-out expr="sumRuns" format="%d×"></t-out>.</p>
-  <p><t-out expr="sum"></t-out> × <t-num name="c" min="0" max="10">3</t-num>
-    = <t-out expr="product"></t-out>, ran <t-out expr="productRuns" format="%d×"></t-out>.</p>
-</t-scope>
-
-<script type="module" data-show-source>
-  import { registerFunction, scopeOf } from "./tangle.js";
-
-  // count("sum", value) returns value, and adds one to the variable sumRuns.
-  const scope = scopeOf(document.querySelector("#recompute"));
-  registerFunction("count", (name, value) => {
-    scope.set(`${name}Runs`, (scope.peek(`${name}Runs`) ?? 0) + 1);
-    return value;
+  const [path, landing, apexLine, apexText] = [".path", ".landing", ".apex line", ".apex text"].map((s) => svg.querySelector(s));
+  scopeOf(svg).effect((s) => {
+    const v = s.get("v");
+    const a = (s.get("angle") * Math.PI) / 180;
+    const [vx, vy] = [v * Math.cos(a), v * Math.sin(a)];
+    const flight = (2 * vy) / g;
+    const points = Array.from({ length: 81 }, (_, i) => {
+      const t = (flight * i) / 80;
+      return `${X(vx * t).toFixed(1)},${Y(vy * t - (g * t * t) / 2).toFixed(1)}`;
+    });
+    path.setAttribute("d", `M${points.join("L")}`);
+    landing.setAttribute("cx", X(vx * flight));
+    landing.setAttribute("cy", 250);
+    // The highest point, with a dashed drop to the ground and its height.
+    const [top, peak] = [vx * (flight / 2), (vy * vy) / (2 * g)];
+    apexLine.setAttribute("x1", X(top));
+    apexLine.setAttribute("x2", X(top));
+    apexLine.setAttribute("y1", Y(peak));
+    apexLine.setAttribute("y2", 250);
+    apexText.setAttribute("x", X(top));
+    apexText.setAttribute("y", Y(peak) - 10);
+    apexText.textContent = `${peak.toFixed(1)} m high`;
   });
 </script>
 
-This is plenty useful, especially when you combine it with widgets like the maths formula. 
+<section class="pitch">
 
-<section data-show-source>
-  <t-var name="P" value="1000" min="0" max="10000" step="100" format="%,d"></t-var>
-  <t-var name="r" value="5" min="0" max="15" step="0.5" color="#b45b1b #ffad66"></t-var>
-  <t-var name="t" value="10" min="1" max="40" color="#147a68 #5ed5bd"></t-var>
-  <t-math display>
-    \tangle{P} \cdot \left(1 + \frac{\tangle{r}}{100}\right)^{\tangle{t}} = \val[%,.2f]{P * (1 + r / 100) ** t}
-  </t-math>
+**vangle turns a static HTML page into a reactive document.** Readers drag the numbers in the text
+or inside a formula, and everything that depends on them updates as they drag.
+
+It's a modern take on Bret Victor's [Tangle](https://worrydream.com/Tangle/). You write the page
+with a handful of HTML elements. There's no `update()` function to write, no build step and no
+dependencies.
+
 </section>
 
-You can combine widgets with other widgets. And everything just reacts! 
+<section class="steps">
+
+## How it works
+
+<ol>
+<li><h3>Declare a number</h3><p>A draggable 20 in the text. <code>name</code> puts its value in the variable <code>v</code>.</p><pre><code class="language-html">&lt;t-num name="v"&gt;20&lt;/t-num&gt;</code></pre></li>
+<li><h3>Compute from it</h3><p>A formula in plain JavaScript. It runs again whenever <code>v</code> changes.</p><pre><code class="language-html">&lt;t-let name="range"
+  expr="v ** 2 / 9.81"&gt;&lt;/t-let&gt;</code></pre></li>
+<li><h3>Show it</h3><p>The live value, right in the sentence, formatted the way you like.</p><pre><code class="language-html">&lt;t-out expr="range"
+  format="%.1f"&gt;&lt;/t-out&gt;</code></pre></li>
+</ol>
+
+Declare them in any order. Without JavaScript, every element shows its fallback text, so the page
+still reads in a feed.
+
+</section>
+
+<section class="showcase">
+
+## Formulas and drawings, wired together
 
 A 2×2 matrix moves every point of the plane, and its two columns say where the arrows
-<span class="i-hat">î</span> and <span class="j-hat">ĵ</span> end up. See
+<span class="i-hat">î</span> and <span class="j-hat">ĵ</span> end up. Drag a number in the
+matrix, or an arrow's tip: both set the same four variables. See
 [Matrix transformations](docs/gallery-matrix.md) for how it's built.
 
 <div class="example matrix-demo" data-show-source>
@@ -219,104 +250,47 @@ A 2×2 matrix moves every point of the plane, and its two columns say where the 
   .matrix-demo .handle:hover, .matrix-demo .is-dragging .handle { fill-opacity: 0.18; }
   .matrix-demo .is-dragging .handle { cursor: grabbing; }
 </style>
-
-The nice thing about these widgets is that agents are also really good at working with them. They click together like HTML legos but can still be made custom with javascripts. 
-
-<section data-show-source>
-  <t-var name="a" value="1" min="-3" max="3" step="0.1" color="#246bce #75a7ff"></t-var>
-  <t-var name="b" value="-1" min="-6" max="6" step="0.2" color="#b45b1b #ffad66"></t-var>
-  <t-var name="c" value="-2" min="-6" max="6" step="0.2" color="#147a68 #5ed5bd"></t-var>
-  <t-let name="disc" expr="b * b - 4 * a * c"></t-let>
-  <t-math display>f(x) = \tangle[a]{a}\,x^2 + \tangle[b]{b}\,x + \tangle[c]{c}</t-math>
-  <p>With <t-num name="a"></t-num>, <t-num name="b"></t-num> and <t-num name="c"></t-num>
-    the parabola opens <t-out expr="a > 0 ? 'upward' : a < 0 ? 'downward' : 'not at all (it is a line)'"></t-out>
-    and has <t-out expr="disc > 0 ? 'two real roots' : disc === 0 ? 'one real root' : 'no real roots'"></t-out>:</p>
-  <t-math display>
-    x = \frac{-(\tangle{b}) \pm \sqrt{\val[%.2f]{disc}}}{2 \cdot \tangle{a}}
-    \quad\Rightarrow\quad
-    x_1 = \val[%.2f]{(-b - Math.sqrt(disc)) / (2 * a)}, \;
-    x_2 = \val[%.2f]{(-b + Math.sqrt(disc)) / (2 * a)}
-  </t-math>
-  <canvas id="plot" class="plot" aria-label="Plot of f(x)"></canvas>
-</section>
-<details>
-  <summary>plot script (the JS escape hatch)</summary>
-  <script type="text/plain" data-lang="js">
-    import { scopeOf } from "./tangle.js";
-    const scope = scopeOf(document);
-    scope.effect((s) => draw(s.get("a"), s.get("b"), s.get("c")));
-  </script>
-</details>
-
-<script type="module">
-  import { scopeOf } from "./tangle.js";
-
-  const canvas = document.getElementById("plot");
-  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-  function draw(a, b, c) {
-    const dpr = window.devicePixelRatio || 1;
-    const { width, height } = canvas.getBoundingClientRect();
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    const g = canvas.getContext("2d");
-    g.scale(dpr, dpr);
-    const xs = [-5, 5], ys = [-8, 8];
-    const X = (x) => ((x - xs[0]) / (xs[1] - xs[0])) * width;
-    const Y = (y) => height - ((y - ys[0]) / (ys[1] - ys[0])) * height;
-
-    g.strokeStyle = css("--line");
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(0, Y(0)); g.lineTo(width, Y(0));
-    g.moveTo(X(0), 0); g.lineTo(X(0), height);
-    g.stroke();
-
-    g.strokeStyle = css("--tangle-accent");
-    g.lineWidth = 2.5;
-    g.beginPath();
-    for (let px = 0; px <= width; px += 2) {
-      const x = xs[0] + (px / width) * (xs[1] - xs[0]);
-      g.lineTo(px, Y(a * x * x + b * x + c));
-    }
-    g.stroke();
-
-    const disc = b * b - 4 * a * c;
-    if (a !== 0 && disc >= 0) {
-      g.fillStyle = css("--ink");
-      for (const r of new Set([(-b - Math.sqrt(disc)) / (2 * a), (-b + Math.sqrt(disc)) / (2 * a)])) {
-        g.beginPath();
-        g.arc(X(r), Y(0), 4.5, 0, 2 * Math.PI);
-        g.fill();
-      }
-    }
-  }
-
-  const scope = scopeOf(document);
-  scope.effect((s) => draw(s.get("a"), s.get("b"), s.get("c")));
-  const redraw = () => draw(scope.peek("a"), scope.peek("b"), scope.peek("c"));
-  new ResizeObserver(redraw).observe(canvas);
-  new MutationObserver(redraw).observe(document.documentElement, { attributeFilter: ["data-theme"] });
-</script>
-
-There are even some fancy features like scopes!
-
-<section data-show-source>
-  <t-scope>
-    <p>Alice runs <t-num name="km" min="0" max="42" step="0.5">5</t-num> km at
-      <t-num name="pace" min="3" max="9" step="0.1">5.5</t-num> min/km, which takes
-      <t-out expr="km * pace" format="%d"></t-out> minutes.</p>
-  </t-scope>
-  <t-scope>
-    <p>Bob runs <t-num name="km" min="0" max="42" step="0.5">10</t-num> km at
-      <t-num name="pace" min="3" max="9" step="0.1">6</t-num> min/km, which takes
-      <t-out expr="km * pace" format="%d"></t-out> minutes.</p>
-  </t-scope>
 </section>
 
-<footer>
-  Original Tangle © Bret Victor, MIT license.
-</footer>
+<section class="install">
 
-There is plenty to learn and play with, so feel free to explore all the demos! 
+## One file, no build step
 
+Add two lines to your page's `<head>`, or to your blog's layout:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.css">
+<script type="module" src="https://cdn.jsdelivr.net/gh/koaning/vangle/tangle.min.js"></script>
+```
+
+That's the whole setup. KaTeX, Vega and the other heavy libraries load only on pages that use them.
+
+</section>
+
+<section class="agents">
+
+## Agents write it too
+
+A vangle page is HTML with a handful of elements, so an agent writes one as easily as you do.
+Every docs page has a Markdown twin with examples to copy, and [llms.txt](llms.txt) lists them
+all.
+
+</section>
+
+<section class="gallery">
+
+## From the gallery
+
+<!-- cards Gallery -->
+
+</section>
+
+<section class="cta">
+
+## Write your first reactive paragraph
+
+<p class="buttons"><a class="button" href="docs/getting-started.html">Get started</a></p>
+
+</section>
+
+<footer>Original Tangle © Bret Victor, MIT license.</footer>

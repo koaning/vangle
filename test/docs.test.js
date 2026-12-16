@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { DOCS, NAV, blocks, build, inline, landing } from "../site/build.js";
+import { DOCS, NAV, blocks, build, cards, inline, landing } from "../site/build.js";
 
 test("every Markdown page builds to HTML", () => {
   const pages = build();
@@ -17,13 +17,30 @@ test("every page in the nav has Markdown", () => {
   }
 });
 
-test("the landing page has the docs sidebar, with links into docs/", () => {
+test("the landing page links into docs/, without the sidebar or pager", () => {
   const html = landing();
-  for (const [, links] of NAV) {
-    for (const [slug] of links) assert.ok(html.includes(`<a href="docs/${slug}.html">`), `index.html is missing docs/${slug}.html`);
-  }
+  assert.match(html, /<body class="landing">/);
   assert.match(html, /<link rel="stylesheet" href="tangle.css">/);
-  assert.doesNotMatch(html, /aria-current|class="pager"/);
+  assert.match(html, /<a href="docs\/getting-started.html">Docs<\/a>/);
+  assert.doesNotMatch(html, /docs-nav|aria-current|class="pager"|<!-- cards/);
+  const gallery = NAV.find(([heading]) => heading === "Gallery")[1];
+  for (const [slug] of gallery) assert.ok(html.includes(`<a class="card" href="docs/${slug}.html">`), `index.html is missing a card for ${slug}`);
+});
+
+test("the docs overview has a card with a blurb for every other page in the nav", () => {
+  const html = build()["index.html"];
+  for (const [, links] of NAV) {
+    for (const [slug] of links.filter(([slug]) => slug !== "index")) {
+      const card = html.match(new RegExp(`<a class="card" href="${slug}\\.html"><h3>.+?</h3><p>(.*?)</p></a>`));
+      assert.ok(card, `docs/index.html is missing a card for ${slug}`);
+      assert.match(card[1], /\S.*[.!?]$/, `the blurb for ${slug} isn't a sentence`);
+      assert.doesNotMatch(card[1], /<a\b/, `the blurb for ${slug} has a link inside the card's link`);
+    }
+  }
+});
+
+test("cards for a group that isn't in the nav throw", () => {
+  assert.throws(() => cards("Nope"), /no such group/);
 });
 
 test("llms.txt links to every docs page, and only to pages that exist", () => {
@@ -101,6 +118,4 @@ test("the sidebar groups collapse, and only the current page's group starts open
       assert.deepEqual(groups.filter((g) => g[1]).map((g) => g[2]), [heading], slug);
     }
   }
-  const open = [...landing().matchAll(/<details class="nav-group" open>\n<summary>([^<]+)</g)].map((m) => m[1]);
-  assert.deepEqual(open, [NAV[0][0]]);
 });

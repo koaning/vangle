@@ -10,7 +10,8 @@
 
 ## Docs
 
-- [Getting started](docs/index.md): install, a first reactive paragraph, and how variables, reactivity and scopes work. Keywords: basics, first paragraph, declare, reactive.
+- [Overview](docs/index.md): every docs page as a card with a one-line summary, grouped as Guide, Elements, Gallery and Reference. Keywords: contents, index, map.
+- [Getting started](docs/getting-started.md): install, a first reactive paragraph, and how variables, reactivity and scopes work. Keywords: basics, first paragraph, declare, reactive.
 - [Expressions & formats](docs/expressions.md): what names an expression can use, registering functions, conditional text, and printf-style and named formats. Keywords: format, %.2f, if, ternary.
 - [Updating a chart](docs/charts.md): for charts `<t-vega>` and `<t-obsplot>` don't cover: drawing an SVG chart with fixed scales from the variables with `scopeOf(...).effect`, canvas and chart libraries, and setting variables from a click in the chart. Keywords: custom plot, d3, canvas.
 - [Your own elements](docs/custom-elements.md): writing custom elements by extending `TangleElement`: `watch` effects that stop on disconnect, `declare` from attributes, and `makeDraggable` for a widget that drags like `<t-num>`. Examples: a bar, a range slider, a row of draggable dots. Keywords: custom widget, range slider, dots.

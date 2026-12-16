@@ -166,8 +166,6 @@ scope.effect((s) => draw(s.get("a"), s.get("b")));
 new ResizeObserver(() => draw(scope.peek("a"), scope.peek("b"))).observe(canvas);
 ```
 
-The parabola on the [home page](../index.html) is drawn this way.
-
 ## Using a chart library
 
 With a library, create the chart once outside the effect. Then, in the effect, give it new

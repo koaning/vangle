@@ -13,14 +13,17 @@ import { blocks, inline } from "./markdown.js";
 
 export { blocks, inline };
 
+// Each link is [slug, label], with an optional blurb for its card on the docs overview. Without
+// one, the card shows the first sentence of the page's first paragraph.
 export const NAV = [
   ["Guide", [
-    ["index", "Getting started"],
+    ["index", "Overview", "Every page of the docs, at a glance."],
+    ["getting-started", "Getting started", "Install vangle, write a first reactive paragraph, and see how variables and scopes work."],
     ["expressions", "Expressions &amp; formats"],
-    ["charts", "Updating a chart"],
+    ["charts", "Updating a chart", "Drawing your own chart, on SVG or a canvas or with a library, from the variables."],
     ["custom-elements", "Your own elements"],
     ["blogging", "Using it on a blog"],
-    ["internals", "How it works inside"],
+    ["internals", "How it works inside", "Variables, recorded reads and batched redraws, shown live."],
   ]],
   ["Elements", [
     ["t-num", "<code>&lt;t-num&gt;</code>"],
@@ -69,38 +72,40 @@ export const NAV = [
     ["gallery-treemap", "The project as a treemap"],
   ]],
   ["Reference", [
-    ["javascript", "JavaScript API"],
+    ["javascript", "JavaScript API", "Read, set and watch the variables from your own scripts."],
     ["styling", "Styling"],
     ["changelog", "Changelog"],
   ]],
 ];
 
-// With root set, the page is the landing page at the top of the site, which
-// links into docs/ and isn't part of the nav. Its top bar has the theme toggle.
-export function page(name, md, root = false) {
-  const body = blocks(md).replace(/(<\/h1>\n)<p>/, '$1<p class="lede">');
-  const h1 = body.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "");
-  const title = root ? h1 : `${h1} · vangle docs`;
-  const up = root ? "" : "../";
-  const docs = root ? "docs/" : "";
-  const flat = NAV.flatMap(([, links]) => links);
-  const at = root ? -1 : flat.findIndex(([slug]) => slug === name);
-  const link = ([slug, label], cls, hint) => `<a class="${cls}" href="${slug}.html"><small>${hint}</small>${label}</a>`;
-  // Each group collapses, and only the one holding the current page starts open
-  // (the first group on the landing page), so the sidebar stays short.
-  const current = root ? NAV[0][0] : NAV.find(([, links]) => links.some(([slug]) => slug === name))?.[0];
-  const nav = NAV.map(
-    ([heading, links]) =>
-      `<details class="nav-group"${heading === current ? " open" : ""}>\n<summary>${heading}</summary>\n<ul>\n${links
-        .map(([slug, label]) => `<li><a href="${docs}${slug}.html"${slug === name && !root ? ' aria-current="page"' : ""}>${label}</a></li>`)
-        .join("\n")}\n</ul>\n</details>`,
-  ).join("\n");
-  const pager = [
-    at > 0 ? link(flat[at - 1], "prev", "Previous") : "",
-    at >= 0 && at < flat.length - 1 ? link(flat[at + 1], "next", "Next") : "",
-  ].join("");
+// A card's blurb: the one in NAV, else the first sentence of the page's first paragraph. Links
+// inside it are unwrapped, since the whole card is a link.
+export function blurb([slug, , text], dir = DOCS) {
+  if (text) return text;
+  const md = readFileSync(join(dir, `${slug}.md`), "utf8");
+  const para = md.split(/^# .*$/m)[1].trim().split(/\n\s*\n/)[0].replace(/\s+/g, " ");
+  const sentence = para.match(/^.*?[.!?](?=\s+[A-Z`<[]|$)/)?.[0] ?? para;
+  return inline(sentence).replace(/<\/?a\b[^>]*>/g, "");
+}
 
-  return `<!doctype html>
+// The docs as a grid of cards, one group of NAV or all of them. Pages ask for it with a line
+// <!-- cards --> or <!-- cards Gallery -->. The overview leaves itself out.
+export function cards(group, prefix = "") {
+  const groups = group ? NAV.filter(([heading]) => heading === group) : NAV;
+  if (!groups.length) throw new Error(`<!-- cards ${group} -->: no such group in NAV`);
+  return groups
+    .map(([heading, links]) => {
+      const items = links
+        .filter(([slug]) => slug !== "index")
+        .map((link) => `<a class="card" href="${prefix}${link[0]}.html"><h3>${link[1]}</h3><p>${blurb(link)}</p></a>`)
+        .join("\n");
+      const title = group ? "" : `<h2 class="cards-heading" id="${heading.toLowerCase()}">${heading}</h2>\n`;
+      return `${title}<div class="cards">\n${items}\n</div>`;
+    })
+    .join("\n");
+}
+
+const head = (title, name, up) => `<!doctype html>
 <!-- Generated from ${name}.md by site/build.js. Edit the Markdown, then run \`make docs\`. -->
 <html lang="en">
 <head>
@@ -113,14 +118,69 @@ export function page(name, md, root = false) {
 <link rel="stylesheet" href="${up}tangle.css">
 <link rel="stylesheet" href="${up}site/site.css">
 <script type="module" src="${up}tangle.js"></script>
-</head>
+</head>`;
+
+// A function, since GITHUB and GITHUB_MARK are defined further down.
+const githubLink = () => `<a class="github" href="${GITHUB}" aria-label="vangle on GitHub" title="vangle on GitHub">${GITHUB_MARK}</a>`;
+const toggle = '<button class="theme-toggle" type="button" data-theme-toggle aria-label="Dark mode"></button>';
+
+// With root set, the page is the landing page at the top of the site: no sidebar, a top bar
+// that links into docs/, and full-width sections.
+export function page(name, md, root = false) {
+  const up = root ? "" : "../";
+  const docs = root ? "docs/" : "";
+  const body = blocks(md)
+    .replace(/(<\/h1>\n)<p>/, '$1<p class="lede">')
+    .replace(/^<!-- cards(?: (\w+))? -->$/gm, (_, group) => cards(group, docs));
+  const h1 = body.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "");
+
+  if (root) {
+    return `${head(h1, name, up)}
+<body class="landing">
+<header class="landing-top">
+<a class="brand" href="index.html">vangle</a>
+<nav>
+<a href="docs/getting-started.html">Docs</a>
+<a href="docs/index.html#gallery">Gallery</a>
+${githubLink()}
+${toggle}
+</nav>
+</header>
+<main>
+${body}
+</main>
+<script src="site/site.js"></script>
+</body>
+</html>
+`;
+  }
+
+  const flat = NAV.flatMap(([, links]) => links);
+  const at = flat.findIndex(([slug]) => slug === name);
+  const link = ([slug, label], cls, hint) => `<a class="${cls}" href="${slug}.html"><small>${hint}</small>${label}</a>`;
+  // Each group collapses, and only the one holding the current page starts open, so the
+  // sidebar stays short.
+  const current = NAV.find(([, links]) => links.some(([slug]) => slug === name))?.[0];
+  const nav = NAV.map(
+    ([heading, links]) =>
+      `<details class="nav-group"${heading === current ? " open" : ""}>\n<summary>${heading}</summary>\n<ul>\n${links
+        .map(([slug, label]) => `<li><a href="${slug}.html"${slug === name ? ' aria-current="page"' : ""}>${label}</a></li>`)
+        .join("\n")}\n</ul>\n</details>`,
+  ).join("\n");
+  const pager = [
+    at > 0 ? link(flat[at - 1], "prev", "Previous") : "",
+    at >= 0 && at < flat.length - 1 ? link(flat[at + 1], "next", "Next") : "",
+  ].join("");
+
+  return `${head(`${h1} · vangle docs`, name, up)}
 <body class="docs">
 <nav class="docs-nav">
 <div class="docs-nav-top">
-<a class="brand" href="${up}index.html">vangle</a>
+<a class="brand" href="../index.html">vangle</a>
 <span class="docs-nav-icons">
-<a class="github" href="${GITHUB}" aria-label="vangle on GitHub" title="vangle on GitHub">${GITHUB_MARK}</a>
-${root ? "" : '<button class="theme-toggle" type="button" data-theme-toggle aria-label="Dark mode"></button>\n'}</span>
+${githubLink()}
+${toggle}
+</span>
 </div>
 ${nav}
 </nav>
@@ -128,7 +188,7 @@ ${nav}
 ${body}
 ${pager && `<div class="pager">${pager}</div>`}
 </main>
-<script src="${up}site/site.js"></script>
+<script src="../site/site.js"></script>
 </body>
 </html>
 `;

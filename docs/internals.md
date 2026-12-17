@@ -55,7 +55,7 @@ Your HTML talks to three layers of JavaScript in `tangle.js`:
   <t-step arrow="each variable is a signal">
     <header><strong>Signals</strong><small>who read what, and who to tell</small></header>
     <p>Each variable is a signal: a value that remembers who read it. When the
-      <code>&lt;t-out&gt;</code> computes <code>calories</code>, the signal notes that it read
+      <code>&lt;t-out&gt;</code> reads <code>calories</code>, the signal notes that it read
       it, and <code>calories</code> notes that it read <code>cookies</code>. So when
       <code>cookies</code> changes, the signals know exactly what to re-run, and nothing
       else runs.</p>

@@ -107,7 +107,7 @@ script. The elements in it share variables with the rest of the page as usual. T
 the [`<t-select>`](t-select.md) menu open inside the dialog, and <kbd>Esc</kbd> closes them before it
 closes the dialog.
 
-A dialog sizes itself to its content and centers on it, so give it a fixed width. Otherwise it grows
+A dialog sizes itself to its content and centers itself, so give it a fixed width. Otherwise it grows
 and shifts sideways whenever a value in it gets longer.
 
 <t-scope class="example" data-show-source="open">

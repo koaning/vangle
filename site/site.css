@@ -275,7 +275,7 @@ body.landing { --column: 44rem; }
 
 .hero { padding: 5rem 1.5rem 4.5rem !important; border-top: 0 !important; text-align: center; }
 .hero h1 {
-  max-width: 14ch !important;
+  max-width: 16ch !important;
   margin-bottom: 1.6rem;
   font-size: clamp(2.6rem, 8vw, 4.6rem);
   font-weight: 800;
@@ -379,9 +379,32 @@ body.landing { --column: 44rem; }
   background: var(--paper);
   color: var(--ink);
   text-decoration: none;
+  overflow: hidden;
   transition: border-color 120ms;
 }
 .card:hover { border-color: var(--muted); }
+/* Light and dark preview screenshots on element and gallery cards, following both OS preference
+   and the theme toggle without loading the hidden theme's image. */
+.card-shot {
+  display: block;
+  margin: -0.85rem -1rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  aspect-ratio: 16 / 10;
+}
+.card-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card-shot .dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card-shot .light { display: none; }
+  :root:not([data-theme="light"]) .card-shot .dark { display: block; }
+}
+:root[data-theme="dark"] .card-shot .light { display: none; }
+:root[data-theme="dark"] .card-shot .dark { display: block; }
 .card h3 { margin: 0; font: 600 0.95rem var(--sans); }
 .card h3 code { background: none; padding: 0; color: var(--tangle-accent); }
 .card p { margin: 0.25rem 0 0; color: var(--muted); font: 0.85rem/1.45 var(--sans); text-wrap: pretty; }

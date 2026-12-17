@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { DOCS, NAV, blocks, build, cards, inline, landing } from "../site/build.js";
+import { CARD_GROUPS, DOCS, NAV, blocks, build, cards, inline, landing } from "../site/build.js";
 
 test("every Markdown page builds to HTML", () => {
   const pages = build();
@@ -29,12 +29,18 @@ test("the landing page links into docs/, without the sidebar or pager", () => {
 
 test("the docs overview has a card with a blurb for every other page in the nav", () => {
   const html = build()["index.html"];
-  for (const [, links] of NAV) {
+  for (const [heading, links] of NAV) {
+    const expectShot = CARD_GROUPS.includes(heading);
     for (const [slug] of links.filter(([slug]) => slug !== "index")) {
-      const card = html.match(new RegExp(`<a class="card" href="${slug}\\.html"><h3>.+?</h3><p>(.*?)</p></a>`));
+      const card = html.match(new RegExp(`<a class="card" href="${slug}\\.html">(<span class="card-shot">.+?</span>)?<h3>.+?</h3><p>(.*?)</p></a>`));
       assert.ok(card, `docs/index.html is missing a card for ${slug}`);
-      assert.match(card[1], /\S.*[.!?]$/, `the blurb for ${slug} isn't a sentence`);
-      assert.doesNotMatch(card[1], /<a\b/, `the blurb for ${slug} has a link inside the card's link`);
+      assert.equal(Boolean(card[1]), expectShot, `${slug} card screenshot presence should be ${expectShot}`);
+      if (expectShot) {
+        assert.ok(existsSync(join(DOCS, "cards", `${slug}-light.webp`)), `missing docs/cards/${slug}-light.webp`);
+        assert.ok(existsSync(join(DOCS, "cards", `${slug}-dark.webp`)), `missing docs/cards/${slug}-dark.webp`);
+      }
+      assert.match(card[2], /\S.*[.!?]$/, `the blurb for ${slug} isn't a sentence`);
+      assert.doesNotMatch(card[2], /<a\b/, `the blurb for ${slug} has a link inside the card's link`);
     }
   }
 });

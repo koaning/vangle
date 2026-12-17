@@ -34,7 +34,7 @@ reads them and draws.
   const svg = root.querySelector("svg");
   const [flight, peak, landing] = svg.querySelectorAll(".flight, .peak, .landing");
 
-  // Fixed scales: 0–100 m across, 0–45 m up, 5.4 pixels per metre.
+  // Fixed scales: 0–100 m across, 0–45 m up, 5.4 pixels per meter.
   const x = (m) => 40 + m * 5.4;
   const y = (m) => 258 - m * 5.4;
 
@@ -70,7 +70,7 @@ reads them and draws.
   // or the landing point along the ground. Pressing anywhere else moves the top there.
   const g = 9.81, rad = (deg) => (deg * Math.PI) / 180;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)));
-  const toMetres = (event) => {
+  const toMeters = (event) => {
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
     return { d: (p.x - x(0)) / 5.4, h: (y(0) - p.y) / 5.4 };
   };
@@ -91,9 +91,9 @@ reads them and draws.
   svg.addEventListener("pointerdown", (event) => {
     dragging = event.target === landing ? "landing" : "peak";
     svg.setPointerCapture(event.pointerId);
-    aim[dragging](toMetres(event));
+    aim[dragging](toMeters(event));
   });
-  svg.addEventListener("pointermove", (event) => dragging && aim[dragging](toMetres(event)));
+  svg.addEventListener("pointermove", (event) => dragging && aim[dragging](toMeters(event)));
   svg.addEventListener("pointerup", () => (dragging = null));
   svg.addEventListener("pointercancel", () => (dragging = null));
 </script>
@@ -122,7 +122,7 @@ both, or slide the landing point along the ground to throw further at the same a
 2. **`scopeOf(root)` gets the scope** that holds those variables. `root` is the
    `<t-scope>`, found by its id, but any element inside it works. On a page without a
    `<t-scope>`, use `scopeOf(document)`. See [A first script](javascript.md#first-script).
-3. **The scales are fixed.** `x` and `y` turn metres into pixels, and they never change. If the
+3. **The scales are fixed.** `x` and `y` turn meters into pixels, and they never change. If the
    chart rescaled to fit each throw, a 20 m throw would look the same as an 80 m one, and
    dragging would only change the numbers.
 4. **Parts that never change are drawn once.** The gridlines and labels are built before the
@@ -196,8 +196,8 @@ who drags the top of the arc expects the arc's top to follow the pointer, so the
 the physics backwards for the speed and angle that put it there:
 
 ```js
-const toMetres = (event) => {
-  // Convert the pointer from screen pixels to the SVG's own coordinates, then to metres.
+const toMeters = (event) => {
+  // Convert the pointer from screen pixels to the SVG's own coordinates, then to meters.
   const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
   return { d: (p.x - x(0)) / 5.4, h: (y(0) - p.y) / 5.4 };
 };

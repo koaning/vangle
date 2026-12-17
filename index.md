@@ -1,5 +1,5 @@
 <section class="hero">
-<h1>Drag a number.<br> The page follows.</h1>
+<h1>Be curious.<br> The page follows.</h1>
 <p class="hero-live">Throw a ball at <t-num name="v" min="1" max="35">30</t-num> m/s, <t-num name="angle" min="0" max="60">50</t-num>° up, and without air it lands <t-out class="range" expr="v ** 2 * Math.sin(angle * Math.PI / 90) / 9.81" format="%.1f">90.3</t-out> m away.</p>
 <svg class="throw" viewBox="0 0 640 280" role="img" aria-label="The ball's path through the air, from where it's thrown to where it lands"><g class="ticks"></g><line class="ground" x1="20" x2="620" y1="250" y2="250"></line><path class="path"></path><g class="apex"><line></line><text></text></g><circle class="landing" r="5"></circle><circle class="ball" r="7" cx="20" cy="250"></circle></svg>
 <div class="buttons"><a class="button primary" href="docs/getting-started.html">Get started</a> <a class="button" href="docs/index.html#gallery">Browse the gallery</a></div>

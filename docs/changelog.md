@@ -6,6 +6,19 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ## Unreleased
 
+### Added
+
+- Light- and dark-mode preview screenshots on the element and gallery cards on the front page and
+  the [docs overview](index.md).
+
+### Changed
+
+- [`<t-paint>`](t-paint.md) now follows the page's light and dark theme: its paper defaults to
+  `--tangle-surface` (`#fff` in light mode, `#22201d` in dark mode), its starting ink to
+  `currentColor`, and its `transparent` checkerboard adapts to dark mode. Both `color` and
+  `background` accept two colors (`"#246bce #75a7ff"`) for light and dark mode. Set
+  `background="white"` and `color="#000000"` if a page needs a white PNG in dark mode too.
+
 ## 0.4.0 - 2026-12-16
 
 ### Added

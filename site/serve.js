@@ -16,6 +16,7 @@ const PORT = Number(process.env.PORT ?? 8000);
 const TYPES = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
   ".md": "text/markdown", ".txt": "text/plain", ".json": "application/json", ".png": "image/png",
+  ".webp": "image/webp",
 };
 const RELOAD = `<script>new EventSource("/__reload").onmessage = () => location.reload();</script>`;
 const IGNORED = /^(\.git|_site|node_modules|\.context)\/|^(docs\/[^/]+\.html|index\.html|tangle\.js|tangle\.css)$/;

@@ -104,7 +104,7 @@ shape. Every stroke rethrows the same darts at the new drawing.
 </script>
 
 <style data-show-source>
-  .darts { --hit: #e8590c; --miss: #8a8a8a; }
+  .darts { --hit: light-dark(#e8590c, #ff922b); --miss: light-dark(#8a8a8a, #908a80); }
   .darts .hit { color: var(--hit); font-weight: 600; }
   .darts .board { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin: 1rem 0; }
   .darts .board t-obsplot { flex: 0 0 300px; margin: 0; }

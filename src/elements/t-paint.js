@@ -52,9 +52,18 @@ const PAINT_CSS = `
   [part="color"] { width: 30px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; }
   [part="color"][hidden], [part="size"][hidden] { display: none; }
   [part="size"] { width: 96px; margin: 0 4px; accent-color: var(--tangle-accent); }
-  [part="paper"] { border: 1px solid var(--line); border-radius: 0 0 8px 8px; overflow: hidden; line-height: 0; }
+  [part="paper"] {
+    border: 1px solid var(--line);
+    border-radius: 0 0 8px 8px;
+    overflow: hidden;
+    line-height: 0;
+    background-color: var(--tangle-surface, white);
+  }
   [part="paper"].is-clear {
-    background-image: repeating-conic-gradient(#d0d0d0 0% 25%, #f0f0f0 0% 50%);
+    background-image: repeating-conic-gradient(
+      color-mix(in srgb, currentColor 12%, transparent) 0% 25%,
+      color-mix(in srgb, currentColor 4%, transparent) 0% 50%
+    );
     background-size: 16px 16px;
   }
   canvas { display: block; max-width: 100%; height: auto; touch-action: none; cursor: crosshair; }
@@ -82,6 +91,27 @@ function loadImage(src) {
   return img.decode().then(() => img);
 }
 
+function paintColorPair(raw) {
+  const pair = raw?.trim().split(/\s+/);
+  return pair?.length === 2 ? `light-dark(${pair[0]}, ${pair[1]})` : raw;
+}
+
+const paintPads = new Set();
+let paintThemeWatched = false;
+
+function watchPaintTheme() {
+  if (paintThemeWatched || typeof document === "undefined" || typeof matchMedia !== "function") return;
+  paintThemeWatched = true;
+  const check = () => {
+    for (const pad of paintPads) pad.themeChanged();
+  };
+  new MutationObserver(check).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "data-theme", "style"],
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", check);
+}
+
 // <t-paint name="art" width="480" height="320" tools="brush marker eraser color"></t-paint>
 // A canvas to draw on. The drawing is a variable: a PNG data URL, made when a stroke
 // ends. Setting the variable (to a data URL or an image URL) loads that picture, and
@@ -97,9 +127,13 @@ export class TPaint extends TangleElement {
   }
 
   connectedCallback() {
+    paintPads.add(this);
+    watchPaintTheme();
     if (!this.shadowRoot) {
       this.build();
       this._started = this.start();
+    } else {
+      this.syncInk();
     }
     this._name = this.hasAttribute("name") ? validName(this) : null;
     const token = (this._token = {});
@@ -124,6 +158,7 @@ export class TPaint extends TangleElement {
   }
 
   disconnectedCallback() {
+    paintPads.delete(this);
     this._token = null;
     super.disconnectedCallback();
   }
@@ -178,11 +213,15 @@ export class TPaint extends TangleElement {
     clear.addEventListener("click", () => this.clear());
     actionGroup.append(this._undoButton, clear);
 
-    // The color picker needs #rrggbb, which is what a canvas gives back for any opaque CSS color.
-    this._ctx.fillStyle = this.getAttribute("color") ?? "#000000";
-    this._color = this._colorInput.value = this._ctx.fillStyle.startsWith("#") ? this._ctx.fillStyle : "#000000";
+    // Resolve any CSS color (including currentColor and light-dark pairs) to #rrggbb for <input type="color">.
+    this._canvas.style.color = paintColorPair(this.getAttribute("color")) ?? "currentColor";
+    this._pickedColor = false;
+    this.syncInk();
     this._colorInput.setAttribute("aria-label", "Color");
-    this._colorInput.addEventListener("input", () => (this._color = this._colorInput.value));
+    this._colorInput.addEventListener("input", () => {
+      this._pickedColor = true;
+      this._color = this._colorInput.value;
+    });
     this._sizeInput.addEventListener("input", () => (this._sizes[this._tool] = Number(this._sizeInput.value)));
 
     const canvas = this._canvas;
@@ -229,7 +268,8 @@ export class TPaint extends TangleElement {
       }
     });
 
-    this._paper.style.backgroundColor = this.getAttribute("background") ?? "white";
+    const bg = paintColorPair(this.getAttribute("background"));
+    if (bg) this._paper.style.backgroundColor = bg;
     canvas.width = Number(this.getAttribute("width")) || 480;
     canvas.height = Number(this.getAttribute("height")) || 320;
     this.choose(this._toolButtons[0].dataset.tool);
@@ -336,7 +376,9 @@ export class TPaint extends TangleElement {
     const { width, height } = this._canvas;
     const out = Object.assign(document.createElement("canvas"), { width, height });
     const ctx = out.getContext("2d");
-    ctx.fillStyle = getComputedStyle(this._paper).backgroundColor;
+    const paper = getComputedStyle(this._paper).backgroundColor;
+    this._lastPaper = paper;
+    ctx.fillStyle = paper;
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(this._canvas, 0, 0);
     try {
@@ -347,6 +389,20 @@ export class TPaint extends TangleElement {
     }
     this.sync();
     if (this._name) this.scope.set(this._name, this._value);
+  }
+
+  syncInk() {
+    if (this._pickedColor) return;
+    this._ctx.fillStyle = getComputedStyle(this._canvas).color || "#000000";
+    this._color = this._colorInput.value = this._ctx.fillStyle.startsWith("#") ? this._ctx.fillStyle : "#000000";
+  }
+
+  themeChanged() {
+    if (!this._paper) return;
+    this.syncInk();
+    const paper = getComputedStyle(this._paper).backgroundColor;
+    this._paper.classList.toggle("is-clear", paper === "rgba(0, 0, 0, 0)");
+    if (this._value !== undefined && paper !== this._lastPaper) this.export();
   }
 
   sync() {

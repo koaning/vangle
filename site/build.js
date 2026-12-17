@@ -6,7 +6,7 @@
 //
 // The Markdown converter itself is in site/markdown.js. The sidebar links to
 // the repository in package.json.
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blocks, inline } from "./markdown.js";
@@ -89,16 +89,29 @@ export function blurb([slug, , text], dir = DOCS) {
   return inline(sentence).replace(/<\/?a\b[^>]*>/g, "");
 }
 
+// Groups whose cards carry light and dark preview screenshots in docs/cards/.
+export const CARD_GROUPS = ["Elements", "Gallery"];
+
 // The docs as a grid of cards, one group of NAV or all of them. Pages ask for it with a line
 // <!-- cards --> or <!-- cards Gallery -->. The overview leaves itself out.
-export function cards(group, prefix = "") {
+export function cards(group, prefix = "", dir = DOCS) {
   const groups = group ? NAV.filter(([heading]) => heading === group) : NAV;
   if (!groups.length) throw new Error(`<!-- cards ${group} -->: no such group in NAV`);
   return groups
     .map(([heading, links]) => {
       const items = links
         .filter(([slug]) => slug !== "index")
-        .map((link) => `<a class="card" href="${prefix}${link[0]}.html"><h3>${link[1]}</h3><p>${blurb(link)}</p></a>`)
+        .map((link) => {
+          const [slug, label] = link;
+          const hasShot =
+            CARD_GROUPS.includes(heading) &&
+            existsSync(join(dir, "cards", `${slug}-light.webp`)) &&
+            existsSync(join(dir, "cards", `${slug}-dark.webp`));
+          const shot = hasShot
+            ? `<span class="card-shot"><img class="light" src="${prefix}cards/${slug}-light.webp" alt="" width="640" height="400" loading="lazy"><img class="dark" src="${prefix}cards/${slug}-dark.webp" alt="" width="640" height="400" loading="lazy"></span>`
+            : "";
+          return `<a class="card" href="${prefix}${slug}.html">${shot}<h3>${label}</h3><p>${blurb(link, dir)}</p></a>`;
+        })
         .join("\n");
       const title = group ? "" : `<h2 class="cards-heading" id="${heading.toLowerCase()}">${heading}</h2>\n`;
       return `${title}<div class="cards">\n${items}\n</div>`;

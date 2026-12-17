@@ -1,4 +1,4 @@
-.PHONY: all build docs site test serve dev notebook pr release wheel pypi
+.PHONY: all build docs cards site test serve dev notebook pr release wheel pypi
 
 # Rebuild everything and run the tests.
 all: build test
@@ -14,12 +14,17 @@ build:
 docs:
 	node site/build.js
 
+# Capture light and dark preview screenshots in docs/cards/ for the Elements and Gallery cards.
+cards: docs
+	npx --yes --package=playwright node site/cards.js
+	$(MAKE) docs
+
 # Assemble the site that GitHub Pages publishes in _site/.
 site: build
 	rm -rf _site && mkdir -p _site/docs _site/site
 	cp index.html index.md tangle.js tangle.css llms.txt _site/
 	cp docs/*.html docs/*.md _site/docs/
-	cp -R docs/data _site/docs/
+	cp -R docs/data docs/cards _site/docs/
 	cp site/site.css site/site.js site/favicon.svg _site/site/
 
 test:

@@ -79,7 +79,17 @@
   cursor: pointer;
   outline: none;
   line-height: 1.15;
-  transition: left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease, background-color 0.15s;
+  /* The plot sets how long a move takes and its curve, by whether it's a zoom (see t-treemap.js). */
+  transition-property: left, top, width, height, opacity, background-color;
+  transition-duration: var(--tangle-treemap-ms, 0ms), var(--tangle-treemap-ms, 0ms), var(--tangle-treemap-ms, 0ms),
+    var(--tangle-treemap-ms, 0ms), var(--tangle-treemap-ms, 0ms), 0.15s;
+  transition-timing-function: var(--tangle-treemap-ease, linear), var(--tangle-treemap-ease, linear),
+    var(--tangle-treemap-ease, linear), var(--tangle-treemap-ease, linear), var(--tangle-treemap-ease, linear), ease;
+}
+
+/* A cell on its way out: it can't be hovered or clicked while it fades. */
+.tangle-treemap-cell.is-leaving {
+  pointer-events: none;
 }
 
 .tangle-treemap-cell.is-open {

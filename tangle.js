@@ -11300,6 +11300,24 @@ const TREEMAP_PAD = 2; // between an open parent's edge and its children
 const TREEMAP_MIN_OPEN_W = 40; // a parent smaller than this is drawn closed
 const TREEMAP_MIN_OPEN_H = TREEMAP_HEADER + 14;
 const TREEMAP_RATIO = (1 + Math.sqrt(5)) / 2; // the aspect ratio squarify aims for
+// Motion: a zoom moves every cell across the map, so it gets time for the eye to follow
+// which rectangle went where. New numbers only nudge the cells, so they glide briefly, and
+// redraws that come in quick succession (a drag, a resize) don't glide at all, or the
+// cells would trail behind the pointer.
+const TREEMAP_ZOOM = { ms: 500, ease: "cubic-bezier(0.4, 0, 0.2, 1)" };
+const TREEMAP_MOVE = { ms: 250, ease: "cubic-bezier(0.215, 0.61, 0.355, 1)" };
+const TREEMAP_BURST_MS = 200; // redraws closer together than this don't glide
+const TREEMAP_SEP = "\u001f"; // between the names in a node's key
+
+/** Maps a rectangle [x0, y0, x1, y1] from the box `from` to the box `to`, keeping its place inside. */
+function carry([x0, y0, x1, y1], from, to) {
+  const sx = (to[2] - to[0]) / (from[2] - from[0] || 1);
+  const sy = (to[3] - to[1]) / (from[3] - from[1] || 1);
+  return [to[0] + (x0 - from[0]) * sx, to[1] + (y0 - from[1]) * sy, to[0] + (x1 - from[0]) * sx, to[1] + (y1 - from[1]) * sy];
+}
+
+const placeCell = (div, [x0, y0, x1, y1]) =>
+  Object.assign(div.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
 
 /**
  * Squarified rectangles for `values` (largest first) in the box x0, y0, x1, y1, as
@@ -11454,14 +11472,39 @@ class TTreemap extends TreeElement {
     const view = (this._view = deepestParent(root, this._focus));
     const picked = nodeAt(root, this._focus);
     const pickedKey = picked && picked !== view ? picked.key : null;
-    const width = (this._width = this._plot.clientWidth || 640);
+    const width = this._plot.clientWidth || 640;
     const height = Number(this.getAttribute("height")) || 400;
     this._plot.style.height = `${height}px`;
     this.drawCrumbs(view, pickedKey ? picked : null);
     const depth = Math.max(1, Number(this.getAttribute("depth")) || 2);
     const size = this.sizeColumn();
+    const cells = treemapLayout(view, width, height, depth);
+
+    // Where every cell was and goes, with the view as the whole map, for the motion.
+    const was = { view: this._viewKey, rects: this._rects ?? new Map(), box: [0, 0, this._width, this._height] };
+    const now = { view: view.key, rects: new Map(cells.map((c) => [c.node.key, [c.x0, c.y0, c.x1, c.y1]])), box: [0, 0, width, height] };
+    const motion = this.motion(was.view, view.key);
+    [this._viewKey, this._rects, this._width, this._height] = [view.key, now.rects, width, height];
+    this._plot.style.setProperty("--tangle-treemap-ms", `${motion?.ms ?? 0}ms`);
+    this._plot.style.setProperty("--tangle-treemap-ease", motion?.ease ?? "linear");
+    const rectIn = (side, key) => (key === side.view ? side.box : side.rects.get(key));
+    // A cell that comes or goes moves with the nearest node above it that's drawn both before
+    // and after, so it grows out of that node or shrinks into it. Failing that, with the view
+    // that's drawn on both sides: a zoom in pushes the rest off the edges, a zoom out pulls it in.
+    const anchor = (key) => {
+      const parts = key.split(TREEMAP_SEP);
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const k = parts.slice(0, i).join(TREEMAP_SEP);
+        if (rectIn(was, k) && rectIn(now, k)) return [rectIn(was, k), rectIn(now, k)];
+      }
+      if (rectIn(now, was.view)) return [was.box, rectIn(now, was.view)];
+      if (rectIn(was, view.key)) return [rectIn(was, view.key), now.box];
+      return null;
+    };
+
     const keep = new Set();
-    for (const cell of treemapLayout(view, width, height, depth)) {
+    const entering = [];
+    for (const cell of cells) {
       const { node } = cell;
       keep.add(node.key);
       let div = this._cells.get(node.key);
@@ -11470,29 +11513,76 @@ class TTreemap extends TreeElement {
         div.dataset.key = node.key;
         div.append(treeEl("span", "tangle-treemap-name"), treeEl("span", "tangle-treemap-value"));
         this._cells.set(node.key, div);
+        if (motion) {
+          const pair = anchor(node.key);
+          div.style.transition = "none";
+          if (pair) placeCell(div, carry(rectIn(now, node.key), pair[1], pair[0]));
+          else {
+            placeCell(div, rectIn(now, node.key));
+            div.style.opacity = 0;
+          }
+          entering.push(div);
+        }
       }
       div.__node = node;
+      div.__rect = rectIn(now, node.key);
       const w = cell.x1 - cell.x0;
       const h = cell.y1 - cell.y0;
-      Object.assign(div.style, { left: `${cell.x0}px`, top: `${cell.y0}px`, width: `${w}px`, height: `${h}px`, zIndex: cell.level });
+      div.style.zIndex = cell.level;
       div.style.setProperty("--cell", graphColor(node.color, null));
       div.classList.toggle("is-open", cell.open);
       div.classList.toggle("is-tiny", w < 28 || h < 15);
       div.classList.toggle("is-short", h < 32);
       div.classList.toggle("is-picked", node.key === pickedKey);
-            div.tabIndex = 0;
+      div.tabIndex = 0;
       div.setAttribute("role", "button");
       div.setAttribute("aria-label", `${node.name}: ${this.formatColumn(size, node.value)}${node.children ? ", zoom in" : ""}`);
       div.firstChild.textContent = node.name;
       div.lastChild.textContent = this.formatColumn(size, node.value);
       if (!div.isConnected) this._plot.append(div);
+      if (!entering.includes(div)) placeCell(div, div.__rect);
+    }
+    // The new cells start where they come from, then glide to their places.
+    if (entering.length) {
+      void this._plot.offsetWidth;
+      for (const div of entering) {
+        div.style.transition = "";
+        div.style.opacity = "";
+        placeCell(div, div.__rect);
+      }
     }
     for (const [key, div] of this._cells) {
       if (keep.has(key)) continue;
-      div.remove();
       this._cells.delete(key);
+      if (!motion) {
+        div.remove();
+        continue;
+      }
+      // A cell that goes shrinks into its node, or slides off the edge, and fades. It stacks
+      // by its depth below the new view, so files shrinking into their folder stay on top of it.
+      const pair = anchor(key);
+      div.style.zIndex = Math.max(0, div.__node.path.length - view.path.length);
+      div.classList.add("is-leaving");
+      div.removeAttribute("tabindex");
+      if (pair) placeCell(div, carry(was.rects.get(key), pair[0], pair[1]));
+      div.style.opacity = 0;
+      setTimeout(() => div.remove(), motion.ms);
     }
     if (this._hoverKey && !keep.has(this._hoverKey)) this._tip.hidden = true;
+  }
+
+  /**
+   * How the cells move to a new drawing: a zoom when the view changed, a short glide when the
+   * numbers did, and nothing for the first drawing, for redraws in quick succession, or with
+   * reduced motion.
+   */
+  motion(wasView, view) {
+    const time = performance.now();
+    const burst = time - (this._drawnAt ?? -Infinity) < TREEMAP_BURST_MS;
+    this._drawnAt = time;
+    if (wasView === undefined || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
+    if (wasView !== view) return TREEMAP_ZOOM;
+    return burst ? null : TREEMAP_MOVE;
   }
 
   /** The bar above: each step down to the view, as a button back to it, then a picked leaf. */

@@ -6,6 +6,13 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
 
 ## Unreleased
 
+### Changed
+
+- [`<t-treemap>`](t-treemap.md): zooming moves like a camera and takes a little longer, so you
+  can follow where each rectangle went. The rectangles inside the one you click grow out of it,
+  and the rest slide off the edges and fade, instead of appearing all at once. When the numbers
+  change, the rectangles slide briefly, and while you drag they follow without lagging behind.
+
 ## 0.4.0 - 2026-12-16
 
 ### Added

@@ -97,8 +97,11 @@ down it as the tree goes.
 
 ## Styling {#styling}
 
-The cells are plain `div`s, laid out with the squarified algorithm, and they glide to their new
-places when you zoom.
+The cells are plain `div`s, laid out with the squarified algorithm. Zooming in moves like a
+camera: the cells inside grow out of the rectangle you clicked, and the rest slide off the edges
+and fade. Zooming out does the reverse. When the numbers change, the cells slide to their new
+sizes in a quarter of a second, and while they change quickly, as during a drag, they keep up
+without sliding. With reduced motion turned on in the system settings, nothing moves.
 
 | Class | What it is |
 |---|---|

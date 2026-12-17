@@ -74,7 +74,7 @@ so a drag that moves several values redraws each output once.
 
 You can use a variable before the element that declares it: in the example above,
 `calories` is used before the `<t-let>` that defines it. This lets you
-put declarations wherever reads best, for example next to the formula that uses them.
+put declarations wherever it reads best, for example next to the formula that uses them.
 
 ### Scopes
 

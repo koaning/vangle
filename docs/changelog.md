@@ -13,6 +13,11 @@ while vangle is on 0.x, a new minor version (0.3.0) can change how things work, 
   and the rest slide off the edges and fade, instead of appearing all at once. When the numbers
   change, the rectangles slide briefly, and while you drag they follow without lagging behind.
 
+### Fixed
+
+- [`<t-codecell>`](t-codecell.md): the Reset and Copy buttons no longer sit on the cell's bottom
+  edge. There's as much room under them as to their right.
+
 ## 0.4.0 - 2026-12-16
 
 ### Added
